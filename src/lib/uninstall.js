@@ -2,7 +2,7 @@
 const path = require('path');
 const fsp = require('fs').promises;
 const { spawn } = require('child_process');
-const { ps, psJson, q } = require('./exec');
+const { run, ps, psJson, q } = require('./exec');
 const { regExport, regDeleteKey } = require('./reg');
 const { DATA_DIR } = require('./paths');
 
@@ -33,6 +33,16 @@ async function listPrograms() {
     out.push({ key: p.key, name: p.name, publisher: p.publisher || '', version: p.version || '', date: p.date || '', sizeKB: p.sizeKB || 0, hasQuiet: !!p.hasQuiet, icon: p.icon || '', location: p.location || '' });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+}
+
+// Które z podanych kluczy programów nadal istnieją w rejestrze (do wykrycia zakończonej dezinstalacji).
+async function present(keys) {
+  const out = [];
+  for (const k of keys || []) {
+    if (!UNINSTALL_KEY.test(k)) continue;
+    if ((await run('reg.exe', ['query', k])).ok) out.push(k);
+  }
+  return out;
 }
 
 // Uruchamia deinstalator zapisany w rejestrze (tekst pobieramy sami z rejestru – nie z interfejsu).
@@ -109,4 +119,4 @@ async function removeApps(items, allUsers) {
   return results;
 }
 
-module.exports = { listPrograms, uninstall, forgetEntry, listApps, removeApps, classify, BLOAT, PROTECTED, UNINSTALL_KEY };
+module.exports = { present, listPrograms, uninstall, forgetEntry, listApps, removeApps, classify, BLOAT, PROTECTED, UNINSTALL_KEY };
