@@ -115,4 +115,33 @@ async function remove(id) {
   try { await fsp.unlink(path.join(dir, name)); await regDeleteValue(S.appr, name); return true; } catch { return false; }
 }
 
-module.exports = { list, setEnabled, remove, parseId, SOURCES };
+// Ścieżki logo (PNG 44x44 / targetsize-32) aplikacji ze Sklepu – dla ikon w liście autostartu.
+async function uwpLogos(pfns) {
+  const list = (pfns || []).filter((x) => UWP_ID.test(x)).slice(0, 100);
+  if (!list.length) return {};
+  const script = '$fams=@(' + list.map((x) => "'" + x + "'").join(',') + String.raw`)
+foreach($f in $fams){
+  $p=Get-AppxPackage -PackageFamilyName $f | Select-Object -First 1
+  if(-not $p){continue}
+  try{
+    [xml]$x=Get-Content -LiteralPath (Join-Path $p.InstallLocation 'AppxManifest.xml')
+    $app=$x.Package.Applications.Application | Select-Object -First 1
+    $rel=$app.VisualElements.Square44x44Logo
+    if(-not $rel){$rel=$x.Package.Properties.Logo}
+    $full=Join-Path $p.InstallLocation $rel
+    $dir=Split-Path $full; $base=[IO.Path]::GetFileNameWithoutExtension($full)
+    $c=@(Get-ChildItem -LiteralPath $dir -Filter ($base+'*.png') -ErrorAction SilentlyContinue)
+    $pick=$c | Where-Object { $_.Name -like '*targetsize-32*' } | Select-Object -First 1
+    if(-not $pick){$pick=$c | Where-Object { $_.Name -like '*scale-200*' } | Select-Object -First 1}
+    if(-not $pick){$pick=$c | Select-Object -First 1}
+    if($pick){ [pscustomobject]@{pfn=$f;file=$pick.FullName} }
+  }catch{}
+}
+`;
+  const raw = await psJson(script);
+  const out = {};
+  for (const r of raw) if (r && r.pfn && r.file) out[r.pfn] = r.file;
+  return out;
+}
+
+module.exports = { uwpLogos, list, setEnabled, remove, parseId, SOURCES };
