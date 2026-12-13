@@ -1,0 +1,125 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const { parseRegQuery } = require('../src/lib/reg');
+const { parseJsonList } = require('../src/lib/exec');
+const adblock = require('../src/lib/adblock');
+const registry = require('../src/lib/registry');
+const startup = require('../src/lib/startup');
+const uninstall = require('../src/lib/uninstall');
+const browsers = require('../src/lib/browsers');
+const privacy = require('../src/lib/privacy');
+const cleaner = require('../src/lib/cleaner');
+
+test('parseRegQuery czyta wartości DWORD i SZ', () => {
+  const out = '\r\nHKEY_CURRENT_USER\\X\r\n    ToastEnabled    REG_DWORD    0x0\r\n    Name With Space    REG_SZ    C:\\a b\\c.exe\r\n';
+  const r = parseRegQuery(out);
+  assert.deepStrictEqual(r.map((x) => [x.name, x.type, x.data]), [['ToastEnabled', 'REG_DWORD', '0x0'], ['Name With Space', 'REG_SZ', 'C:\\a b\\c.exe']]);
+});
+
+test('parseJsonList: pusty, pojedynczy obiekt, tablica, śmieci', () => {
+  assert.deepStrictEqual(parseJsonList(''), []);
+  assert.deepStrictEqual(parseJsonList('{"a":1}'), [{ a: 1 }]);
+  assert.deepStrictEqual(parseJsonList('[{"a":1},{"a":2}]').length, 2);
+  assert.deepStrictEqual(parseJsonList('error!'), []);
+});
+
+test('adblock: parsowanie listy hosts odrzuca śmieci i domeny systemowe', () => {
+  const list = adblock.parseHostsList('# komentarz\n127.0.0.1 localhost\n127.0.0.1 ads.example.com # x\n0.0.0.0 Tracker.NET\n127.0.0.1 update.microsoft.com\n127.0.0.1 windowsupdate.com\n0.0.0.0 bad_domain!\n1.2.3.4 other.com\n0.0.0.0 telemetry.microsoft.com\n');
+  assert.deepStrictEqual(list.sort(), ['ads.example.com', 'telemetry.microsoft.com', 'tracker.net']);
+});
+
+test('adblock: blok jest dodawany i w pełni usuwany bez ruszania reszty hosts', () => {
+  const orig = '127.0.0.1 localhost\r\n10.0.0.5 nas\r\n';
+  const withBlock = orig + '\r\n' + adblock.buildBlock(['a.com', 'b.com']);
+  assert.ok(withBlock.includes('0.0.0.0 a.com'));
+  const stripped = adblock.stripBlock(withBlock);
+  assert.ok(!stripped.includes('a.com') && !stripped.includes(adblock.BEGIN));
+  assert.ok(stripped.includes('127.0.0.1 localhost') && stripped.includes('10.0.0.5 nas'));
+  // ponowne dodanie nie dubluje
+  assert.strictEqual((adblock.stripBlock(withBlock + adblock.buildBlock(['c.com'])).match(/0\.0\.0\.0/g) || []).length, 0);
+});
+
+test('rejestr: biała lista kluczy blokuje wszystko spoza skanowanych miejsc', () => {
+  assert.ok(registry.isAllowedKey('HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Foo'));
+  assert.ok(registry.isAllowedKey('HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run'));
+  assert.ok(registry.isAllowedKey('HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\Shell\\MuiCache'));
+  assert.ok(!registry.isAllowedKey('HKLM\\SYSTEM\\CurrentControlSet\\Services'));
+  assert.ok(!registry.isAllowedKey('HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'));
+  assert.ok(!registry.isAllowedKey('HKCU\\Software'));
+});
+
+test('autostart: parseId odrzuca nieznane źródła', () => {
+  assert.deepStrictEqual(startup.parseId('hkcu-run||My App'), { source: 'hkcu-run', extra: '', name: 'My App' });
+  assert.deepStrictEqual(startup.parseId('task|\\Foo\\|A|B'), { source: 'task', extra: '\\Foo\\', name: 'A|B' });
+  assert.throws(() => startup.parseId('evil||x'));
+  assert.throws(() => startup.parseId('hkcu-run||'));
+});
+
+test('programy: walidacja klucza deinstalacji', () => {
+  assert.ok(uninstall.UNINSTALL_KEY.test('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{ABC}'));
+  assert.ok(!uninstall.UNINSTALL_KEY.test('HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\A\\B'));
+  assert.ok(!uninstall.UNINSTALL_KEY.test('HKLM\\SYSTEM\\Foo\\Uninstall\\X'));
+});
+
+test('debloat: klasyfikacja – śmieci tak, Sklep/Kalkulator/Zdjęcia nigdy', () => {
+  assert.ok(uninstall.classify('Microsoft.BingNews'));
+  assert.ok(uninstall.classify('king.com.CandyCrushSaga'));
+  assert.ok(uninstall.classify('Microsoft.XboxGamingOverlay'));
+  for (const n of ['Microsoft.WindowsStore', 'Microsoft.WindowsCalculator', 'Microsoft.Windows.Photos', 'Microsoft.DesktopAppInstaller', 'Microsoft.WindowsNotepad', 'Microsoft.SecHealthUI', 'NVIDIAControlPanel', 'RealtekSemiconductorCorp.RealtekAudioControl']) assert.strictEqual(uninstall.classify(n), null, n);
+});
+
+test('przeglądarki: porównanie wersji', () => {
+  assert.ok(browsers.cmpVersion('1.10_0', '1.9_0') > 0);
+  assert.ok(browsers.cmpVersion('2.0.0_1', '2.0.0_1') === 0);
+  assert.deepStrictEqual(['1.2_0', '1.10_0', '1.9_0'].sort(browsers.cmpVersion), ['1.2_0', '1.9_0', '1.10_0']);
+});
+
+test('prywatność: parsowanie sc qc i spójność definicji', () => {
+  assert.strictEqual(privacy.parseScStart('        START_TYPE         : 2   AUTO_START'), 2);
+  assert.strictEqual(privacy.parseScStart('nic'), null);
+  const ids = new Set();
+  for (const t of privacy.TWEAKS) {
+    assert.ok(!ids.has(t.id), 'duplikat ' + t.id); ids.add(t.id);
+    assert.ok(t.reg || t.keyOnly || t.services, t.id);
+    for (const e of t.reg || []) assert.ok(/^(HKCU|HKLM)\\/.test(e.key) && e.type === 'REG_DWORD', t.id);
+  }
+});
+
+test('czyszczenie: usuwa tylko pliki w celu, zostawia katalog główny, nie rusza symlinków i niedopasowanych plików', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
+  const target = path.join(root, 'cache-dir'); const other = path.join(root, 'keep');
+  fs.mkdirSync(path.join(target, 'sub', 'deep'), { recursive: true }); fs.mkdirSync(other);
+  fs.writeFileSync(path.join(target, 'a.tmp'), 'x'.repeat(100));
+  fs.writeFileSync(path.join(target, 'sub', 'deep', 'b.tmp'), 'y'.repeat(50));
+  fs.writeFileSync(path.join(other, 'important.txt'), 'nie ruszać');
+  fs.symlinkSync(other, path.join(target, 'link-to-keep'));
+  fs.writeFileSync(path.join(root, 'thumbcache_32.db'), 'z'); fs.writeFileSync(path.join(root, 'notes.txt'), 'n');
+
+  const files = await cleaner.collectFiles([{ dir: target }, { dir: root, match: /^thumbcache.*\.db$/i }]);
+  const names = [...files.keys()].map((p) => path.relative(root, p)).sort();
+  assert.deepStrictEqual(names, ['cache-dir/a.tmp', 'cache-dir/link-to-keep', 'cache-dir/sub/deep/b.tmp', 'thumbcache_32.db'].map((p) => p.split('/').join(path.sep)));
+  assert.ok(!names.some((n) => n.includes('important')), 'nie wolno wchodzić w symlink');
+  for (const p of files.keys()) fs.unlinkSync(p);
+  assert.ok(fs.existsSync(path.join(other, 'important.txt')));
+  assert.ok(fs.existsSync(path.join(root, 'notes.txt')));
+  assert.ok(fs.existsSync(target));
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('czyszczenie: zabezpieczenie przed korzeniami dysku i folderami systemowymi', () => {
+  for (const d of ['C:\\', 'C:', 'C:\\Windows', 'C:\\Users', 'C:\\Program Files', '', null]) assert.ok(!cleaner.isSafeDir(d), String(d));
+  assert.ok(cleaner.isSafeDir('C:\\Users\\Jan\\AppData\\Local\\Temp'));
+});
+
+test('czyszczenie: definicje kategorii mają unikalne id i działają bez wyjątku na nie-Windows', async () => {
+  const ids = new Set();
+  for (const c of cleaner.CATEGORIES) {
+    assert.ok(!ids.has(c.id), c.id); ids.add(c.id);
+    if (c.targets) { const t = await c.targets(); assert.ok(Array.isArray(t), c.id); }
+  }
+});
