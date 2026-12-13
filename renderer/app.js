@@ -163,21 +163,54 @@ async function renderRegistry() {
 }
 
 // ---------- PROGRAMY ----------
+function agoText(days) {
+  if (days < 1) return 'dziś';
+  if (days === 1) return 'wczoraj';
+  if (days < 31) return days + ' dni temu';
+  const m = Math.floor(days / 30);
+  if (m < 12) return m + ' mies. temu';
+  const y = Math.floor(days / 365); return y + (y === 1 ? ' rok temu' : y < 5 ? ' lata temu' : ' lat temu');
+}
+// Opis użycia programu. „Rzadko używany” = ostatnie uruchomienie 90+ dni temu lub brak śladów w programie zainstalowanym od 6+ miesięcy.
+function usageLine(x) {
+  if (!x) return h('span', { class: 'use' }, 'sprawdzam użycie…');
+  if (x.status === 'ok') return h('span', { class: 'use ok' }, 'Ostatnio używany: ' + agoText(x.days));
+  if (x.status === 'stale' || x.status === 'old') return h('span', { class: 'use warn' }, 'Ostatnio używany: ' + agoText(x.days) + ' – rozważ usunięcie');
+  if (x.status === 'nodata') return h('span', { class: 'use warn' }, 'Brak śladów użycia od dawna – możliwe, że nieużywany');
+  return h('span', { class: 'use' }, 'Brak danych o użyciu');
+}
+const RARE = (x) => !!x && (x.status === 'stale' || x.status === 'old' || x.status === 'nodata');
+
 async function renderPrograms() {
-  const box = h('div', {}, ...head('Programy', 'Odinstaluj programy zainstalowane w systemie.'));
+  const box = h('div', {}, ...head('Programy', 'Odinstaluj programy zainstalowane w systemie. Przy każdym widać, kiedy ostatnio go uruchomiono (na podstawie śladów Windows: Prefetch i UserAssist – to przybliżenie, nie pewnik).'));
   const progs = await call('prog:list'); const list = h('div', { class: 'list' });
-  const draw = (q) => {
-    list.replaceChildren(); const f = progs.filter((p) => (p.name + p.publisher).toLowerCase().includes(q.toLowerCase()));
-    if (!f.length) list.append(h('div', { class: 'empty' }, 'Brak wyników.'));
-    for (const p of f) list.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, p.name), h('small', {}, [p.publisher, p.version, p.date].filter(Boolean).join(' · '))),
-      h('span', { class: 'size' }, p.sizeKB ? fmt(p.sizeKB * 1024) : ''),
-      button('Odinstaluj', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '”?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: false }); toast(r.ok ? 'Uruchomiono deinstalator. Po zakończeniu odśwież listę.' : r.error, !r.ok); }, '…'),
-      p.hasQuiet ? button('Cicho', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '” w trybie cichym?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: true }); toast(r.ok ? 'Uruchomiono.' : r.error, !r.ok); }, '…') : null,
-      button('Usuń wpis', 'sm danger', async () => { if (!(await confirmBox('Usunąć TYLKO wpis „' + p.name + '” z listy (program zostanie na dysku)? Użyj, gdy deinstalator nie działa.'))) return; const ok = await call('prog:forget', p.key); toast(ok ? 'Wpis usunięty (kopia w kopiach rejestru).' : 'Nie udało się.', !ok); if (ok) { progs.splice(progs.indexOf(p), 1); draw(search.value); } }, '…')));
+  let extras = {}; let rareOnly = false; let q = '';
+  const draw = () => {
+    list.replaceChildren();
+    const f = progs.filter((p) => (p.name + p.publisher).toLowerCase().includes(q.toLowerCase()) && (!rareOnly || RARE(extras[p.key])));
+    if (rareOnly) f.sort((a, b) => (extras[b.key].days ?? 9999) - (extras[a.key].days ?? 9999));
+    if (!f.length) list.append(h('div', { class: 'empty' }, rareOnly ? 'Brak rzadko używanych programów.' : 'Brak wyników.'));
+    for (const p of f) {
+      const x = extras[p.key];
+      const ico = x && x.icon ? h('img', { class: 'pico', src: x.icon, alt: '' }) : h('span', { class: 'pico ph' }, (p.name[0] || '?').toUpperCase());
+      list.append(h('div', { class: 'item' }, ico, h('div', { class: 't' }, h('b', {}, p.name), h('small', {}, [p.publisher, p.version, p.date].filter(Boolean).join(' · ')), usageLine(x)),
+        h('span', { class: 'size' }, p.sizeKB ? fmt(p.sizeKB * 1024) : ''),
+        button('Odinstaluj', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '”?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: false }); toast(r.ok ? 'Uruchomiono deinstalator. Po zakończeniu odśwież listę.' : r.error, !r.ok); }, '…'),
+        p.hasQuiet ? button('Cicho', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '” w trybie cichym?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: true }); toast(r.ok ? 'Uruchomiono.' : r.error, !r.ok); }, '…') : null,
+        button('Usuń wpis', 'sm danger', async () => { if (!(await confirmBox('Usunąć TYLKO wpis „' + p.name + '” z listy (program zostanie na dysku)? Użyj, gdy deinstalator nie działa.'))) return; const ok = await call('prog:forget', p.key); toast(ok ? 'Wpis usunięty (kopia w kopiach rejestru).' : 'Nie udało się.', !ok); if (ok) go('programs'); }, '…')));
+    }
   };
-  const search = h('input', { type: 'search', placeholder: 'Szukaj programu…' }); search.addEventListener('input', () => draw(search.value));
-  box.append(h('div', { class: 'row' }, search, h('span', { class: 'tag' }, progs.length + ' programów'), h('span', { class: 'grow' }), button('Odśwież', 'sm', async () => go('programs'))), h('div', { style: 'height:12px' }), list);
-  draw(''); return box;
+  const search = h('input', { type: 'search', placeholder: 'Szukaj programu…' }); search.addEventListener('input', () => { q = search.value; draw(); });
+  const rareBtn = button('Rzadko używane', 'sm', async () => { rareOnly = !rareOnly; rareBtn.classList.toggle('on', rareOnly); draw(); });
+  const count = h('span', { class: 'tag' }, progs.length + ' programów');
+  box.append(h('div', { class: 'row' }, search, count, rareBtn, h('span', { class: 'grow' }), button('Odśwież', 'sm', async () => go('programs'))), h('div', { style: 'height:12px' }), list);
+  draw();
+  // ikony i ostatnie użycie dochodzą po chwili – lista jest od razu użyteczna
+  call('prog:extras', progs.map((p) => ({ key: p.key, icon: p.icon, location: p.location, date: p.date }))).then((r) => {
+    extras = r || {}; const n = progs.filter((p) => RARE(extras[p.key])).length;
+    count.textContent = progs.length + ' programów' + (n ? ' · ' + n + ' rzadko używanych' : ''); draw();
+  }).catch(() => { extras = {}; draw(); });
+  return box;
 }
 
 // ---------- AUTOSTART ----------
@@ -189,7 +222,7 @@ async function renderStartup() {
     list.append(h('div', { class: 'item', style: 'background:var(--panel2)' }, h('b', {}, g[0])));
     for (const it of g[1]) list.append(h('div', { class: 'item' }, swtch(it.enabled, async (i) => { try { const ok = await call('startup:toggle', { id: it.id, enabled: i.checked }); if (!ok) throw new Error('Nie udało się (wymagane uprawnienia administratora?)'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
       h('div', { class: 't' }, h('b', {}, it.name), h('small', {}, it.command)),
-      button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…')));
+      it.source === 'uwp' ? null : button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…')));
   }
   box.append(list); return box;
 }

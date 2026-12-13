@@ -137,3 +137,25 @@ test('windowsName: Windows 11 rozpoznawany po numerze kompilacji', () => {
   assert.strictEqual(windowsName('10.0.19045', 'Professional', '22H2'), 'Windows 10 Pro 22H2 (19045)');
   assert.strictEqual(windowsName('10.0.22621', undefined, undefined), 'Windows 11 (22621)');
 });
+
+test('autostart: id aplikacji ze Sklepu i odrzucanie nieprawidłowych znaków', () => {
+  assert.deepStrictEqual(startup.parseId('uwp|Anthropic.Claude_abc123|ClaudeStartup'), { source: 'uwp', extra: 'Anthropic.Claude_abc123', name: 'ClaudeStartup' });
+  assert.throws(() => startup.parseId('uwp|a\\..\\b|X'));
+  assert.throws(() => startup.parseId('uwp|pkg|X Y'));
+});
+
+const usage = require('../src/lib/usage');
+test('usage: DisplayIcon, ostatnie użycie i status', () => {
+  assert.strictEqual(usage.iconFile('"C:\\Program Files\\A\\a.exe",0'), 'C:\\Program Files\\A\\a.exe');
+  assert.strictEqual(usage.iconFile('C:\\x\\y.dll,3'), null);
+  assert.strictEqual(usage.iconFile(''), null);
+  assert.strictEqual(usage.lastUsedFor(['C:\\p\\a.exe', 'C:\\p\\b.exe'], { 'a.exe': 5, 'b.exe': 9, 'c.exe': 99 }), 9);
+  assert.strictEqual(usage.lastUsedFor(['C:\\p\\z.exe'], { 'a.exe': 5 }), null);
+  const DAY = 86400000; const now = Date.UTC(2026, 11, 13);
+  assert.strictEqual(usage.usageStatus(now - 10 * DAY, null, now).status, 'ok');
+  assert.strictEqual(usage.usageStatus(now - 100 * DAY, null, now).status, 'stale');
+  assert.strictEqual(usage.usageStatus(now - 400 * DAY, null, now).status, 'old');
+  assert.strictEqual(usage.usageStatus(null, now - 300 * DAY, now).status, 'nodata');
+  assert.strictEqual(usage.usageStatus(null, now - 10 * DAY, now).status, 'unknown');
+  assert.strictEqual(usage.parseInstallDate('20251228'), Date.UTC(2025, 11, 28));
+});
