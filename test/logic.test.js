@@ -6,7 +6,7 @@ const os = require('os');
 const path = require('path');
 
 const { parseRegQuery } = require('../src/lib/reg');
-const { parseJsonList } = require('../src/lib/exec');
+const { parseJsonList, jsonScript } = require('../src/lib/exec');
 const adblock = require('../src/lib/adblock');
 const registry = require('../src/lib/registry');
 const startup = require('../src/lib/startup');
@@ -14,6 +14,7 @@ const uninstall = require('../src/lib/uninstall');
 const browsers = require('../src/lib/browsers');
 const privacy = require('../src/lib/privacy');
 const cleaner = require('../src/lib/cleaner');
+const { windowsName } = require('../src/lib/sysname');
 
 test('parseRegQuery czyta wartości DWORD i SZ', () => {
   const out = '\r\nHKEY_CURRENT_USER\\X\r\n    ToastEnabled    REG_DWORD    0x0\r\n    Name With Space    REG_SZ    C:\\a b\\c.exe\r\n';
@@ -122,4 +123,17 @@ test('czyszczenie: definicje kategorii mają unikalne id i działają bez wyjąt
     assert.ok(!ids.has(c.id), c.id); ids.add(c.id);
     if (c.targets) { const t = await c.targets(); assert.ok(Array.isArray(t), c.id); }
   }
+});
+
+test('jsonScript: potok do ConvertTo-Json nie zaczyna nowej linii od „|” i obejmuje cały skrypt', () => {
+  const out = jsonScript('function F(){1}\n$x=1\n$x');
+  assert.ok(!/^\s*\|/m.test(out));
+  assert.ok(out.startsWith('@(& {') && out.trimEnd().endsWith('| ConvertTo-Json -Depth 4 -Compress'));
+  assert.deepStrictEqual(parseJsonList('\uFEFF[{"a":1}]'), [{ a: 1 }]);
+});
+
+test('windowsName: Windows 11 rozpoznawany po numerze kompilacji', () => {
+  assert.strictEqual(windowsName('10.0.26300', 'Core', '26H2'), 'Windows 11 Home 26H2 (26300)');
+  assert.strictEqual(windowsName('10.0.19045', 'Professional', '22H2'), 'Windows 10 Pro 22H2 (19045)');
+  assert.strictEqual(windowsName('10.0.22621', undefined, undefined), 'Windows 11 (22621)');
 });

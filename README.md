@@ -8,7 +8,7 @@ Czyści i przyspiesza Windows. Odpowiednik CCleanera + debloatera w jednej aplik
 - **Programy**: lista, odinstalowanie (zwykłe/ciche), usunięcie uszkodzonego wpisu.
 - **Autostart**: rejestr, foldery Autostart i zaplanowane zadania – wyłącz/włącz/usuń.
 - **Przeglądarki**: lista dodatków, usuwanie (Chromium przez zasadę blokady, Firefox przez usunięcie .xpi).
-- **Blokada reklam**: lista domen w pliku hosts (cały system) + uBlock Origin (Lite) instalowany zasadą przeglądarki.
+- **Blokada reklam**: lista domen w pliku hosts (cały system) + AdGuard AdBlocker instalowany zasadą przeglądarki (Chrome, Edge, Firefox).
 - **Powiadomienia i prywatność**: ~20 odwracalnych ustawień (toasty, reklamy w Start, telemetria, Copilot, Bing w wyszukiwarce, widżety, klasyczne menu Win11…).
 - **Ikona i animacja**: czarodziejka z miotłą (`build/icon.ico`, `renderer/img/witch-anim.webp`); animuje się podczas skanowania i czyszczenia.
 - **Debloat aplikacji**: usuwanie preinstalowanych aplikacji (Sklep, Kalkulator, Zdjęcia itp. są chronione).
