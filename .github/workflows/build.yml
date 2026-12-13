@@ -3,6 +3,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag wydania, do którego dodać instalator (puste = tylko artefakt)'
+        required: false
+        default: ''
 jobs:
   build:
     runs-on: windows-latest
@@ -16,7 +21,9 @@ jobs:
       - run: npm test
       - run: npm run dist
       - uses: actions/upload-artifact@v4
-        with: { name: Cleaner-Pro-by-Paker-installer, path: dist/*.exe }
+        with: { name: Cleaner-Pro-by-Paker-installer, path: dist/CleanerPro-Windows.exe }
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with: { files: dist/*.exe }
+        if: startsWith(github.ref, 'refs/tags/') || inputs.tag != ''
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          files: dist/CleanerPro-Windows.exe
