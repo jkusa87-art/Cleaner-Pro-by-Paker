@@ -13,8 +13,13 @@ const SOURCES = {
   'hklm-run32': { label: 'Rejestr (32-bit)', run: 'HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run', appr: 'HKLM\\' + EXP + '\\Run32' },
   'folder-user': { label: 'Folder Autostart (użytkownik)', appr: 'HKCU\\' + EXP + '\\StartupFolder' },
   'folder-common': { label: 'Folder Autostart (wszyscy)', appr: 'HKLM\\' + EXP + '\\StartupFolder' },
+  uwp: { label: 'Aplikacje ze Sklepu' },
   task: { label: 'Zaplanowane zadanie (logowanie/start)' },
 };
+
+// Aplikacje spakowane (Sklep): Menedżer zadań czyta je z AppModel\SystemAppData\<pakiet>\<zadanie>, wartość State (2 = włączone, 1 = wyłączone).
+const UWP_ROOT = 'Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData';
+const UWP_ID = /^[A-Za-z0-9._-]+$/;
 
 const LIST_PS = String.raw`
 function Approved($path,$name){
@@ -48,14 +53,24 @@ Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | ForEa
     Add 'task' $t.TaskName ((([string]$a.Execute)+' '+([string]$a.Arguments)).Trim()) ($t.State -ne 'Disabled') $t.TaskPath
   }
 }
+$uwp='HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
+Get-ChildItem -LiteralPath $uwp | ForEach-Object {
+  $pfn=$_.PSChildName
+  $pkg=Get-AppxPackage -PackageFamilyName $pfn | Select-Object -First 1
+  $nm=if($pkg){ ($pkg.Name -split '\.')[-1] } else { ($pfn -split '_')[0] }
+  Get-ChildItem -LiteralPath $_.PSPath | ForEach-Object {
+    $st=$_.GetValue('State')
+    if($null -ne $st){ [void]$out.Add([pscustomobject]@{source='uwp';name=$_.PSChildName;command=$nm;enabled=([int]$st -eq 2);extra=$pfn;display=$nm}) }
+  }
+}
 $out
 `;
 
 async function list() {
   const raw = await psJson(LIST_PS);
   return raw.filter((i) => SOURCES[i.source]).map((i) => ({
-    id: i.source + '|' + (i.extra && i.source === 'task' ? i.extra : '') + '|' + i.name,
-    source: i.source, sourceLabel: SOURCES[i.source].label, name: i.name, command: i.command || '', enabled: !!i.enabled, extra: i.extra || null,
+    id: i.source + '|' + (i.extra && (i.source === 'task' || i.source === 'uwp') ? i.extra : '') + '|' + i.name,
+    source: i.source, sourceLabel: SOURCES[i.source].label, name: i.display || i.name, command: i.command || '', enabled: !!i.enabled, extra: i.extra || null,
   }));
 }
 
@@ -63,6 +78,7 @@ function parseId(id) {
   const [source, extra, ...rest] = String(id).split('|');
   const name = rest.join('|');
   if (!SOURCES[source] || !name) throw new Error('Nieprawidłowy element autostartu');
+  if (source === 'uwp' && !(UWP_ID.test(extra) && UWP_ID.test(name))) throw new Error('Nieprawidłowy element autostartu');
   return { source, extra, name };
 }
 
@@ -71,6 +87,7 @@ const HEX_OFF = '030000000000000000000000';
 
 async function setEnabled(id, enabled) {
   const { source, extra, name } = parseId(id);
+  if (source === 'uwp') return regSet('HKCU\\' + UWP_ROOT + '\\' + extra + '\\' + name, 'State', 'REG_DWORD', enabled ? 2 : 1);
   if (source === 'task') {
     const cmd = (enabled ? 'Enable' : 'Disable') + '-ScheduledTask -TaskPath ' + q(extra) + ' -TaskName ' + q(name) + ' | Out-Null; $?';
     return (await ps(cmd)).stdout.trim() === 'True';
@@ -80,6 +97,7 @@ async function setEnabled(id, enabled) {
 
 async function remove(id) {
   const { source, extra, name } = parseId(id);
+  if (source === 'uwp') return false; // aplikacji ze Sklepu nie usuwa się z autostartu – można ją tylko wyłączyć
   if (source === 'task') {
     return (await ps('Unregister-ScheduledTask -TaskPath ' + q(extra) + ' -TaskName ' + q(name) + ' -Confirm:$false; $?')).stdout.trim() === 'True';
   }

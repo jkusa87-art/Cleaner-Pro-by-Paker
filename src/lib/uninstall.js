@@ -16,7 +16,7 @@ foreach($r in $roots){
     $p=Get-ItemProperty -LiteralPath $_.PSPath
     if(-not $p.DisplayName -or $p.SystemComponent -eq 1 -or $p.ParentKeyName -or $p.ReleaseType -in 'Update','Hotfix','Security Update'){return}
     if(-not $p.UninstallString -and -not $p.QuietUninstallString){return}
-    [pscustomobject]@{key=(Reg $_.Name);name=[string]$p.DisplayName;publisher=[string]$p.Publisher;version=[string]$p.DisplayVersion;date=[string]$p.InstallDate;sizeKB=[int64]($p.EstimatedSize);hasQuiet=[bool]$p.QuietUninstallString;location=[string]$p.InstallLocation}
+    [pscustomobject]@{key=(Reg $_.Name);name=[string]$p.DisplayName;publisher=[string]$p.Publisher;version=[string]$p.DisplayVersion;date=[string]$p.InstallDate;sizeKB=[int64]($p.EstimatedSize);hasQuiet=[bool]$p.QuietUninstallString;location=[string]$p.InstallLocation;icon=[string]$p.DisplayIcon}
   }
 }
 `;
@@ -30,7 +30,7 @@ async function listPrograms() {
     const sig = (p.name + '|' + p.version).toLowerCase();
     if (seen.has(sig)) continue;
     seen.add(sig);
-    out.push({ key: p.key, name: p.name, publisher: p.publisher || '', version: p.version || '', date: p.date || '', sizeKB: p.sizeKB || 0, hasQuiet: !!p.hasQuiet });
+    out.push({ key: p.key, name: p.name, publisher: p.publisher || '', version: p.version || '', date: p.date || '', sizeKB: p.sizeKB || 0, hasQuiet: !!p.hasQuiet, icon: p.icon || '', location: p.location || '' });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 }

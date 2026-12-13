@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage } = require('electron');
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -14,6 +14,7 @@ const privacy = require('./src/lib/privacy');
 const { run } = require('./src/lib/exec');
 const { regGet } = require('./src/lib/reg');
 const { windowsName } = require('./src/lib/sysname');
+const usage = require('./src/lib/usage');
 
 let win;
 function createWindow() {
@@ -38,7 +39,29 @@ async function sysInfo() {
   return { os: windowsName(os.release(), ed && ed.data, dv && dv.data), host: os.hostname(), cpu: (os.cpus()[0] || {}).model || '', ramTotal: os.totalmem(), ramFree: os.freemem(), diskFree: free, diskTotal: total, admin: await isAdmin(), version: app.getVersion() };
 }
 
+// Ikony i ostatnie użycie programów (ładowane po wyświetleniu listy, bo trwa dłużej).
+async function programExtras(items) {
+  const use = await usage.loadUsage();
+  const now = Date.now(); const out = {};
+  await Promise.all((items || []).map(async (p) => {
+    const exes = await usage.exeCandidates(p);
+    const lastUsed = usage.lastUsedFor(exes, use);
+    const st = usage.usageStatus(lastUsed, usage.parseInstallDate(p.date), now);
+    let icon = null;
+    for (const f of [usage.iconFile(p.icon), ...exes.slice(0, 3)]) {
+      if (!f) continue;
+      try {
+        const img = /\.ico$/i.test(f) ? nativeImage.createFromPath(f) : await app.getFileIcon(f, { size: 'normal' });
+        if (img && !img.isEmpty()) { icon = img.resize({ width: 32, height: 32 }).toDataURL(); break; }
+      } catch { /* następny kandydat */ }
+    }
+    out[p.key] = { icon, lastUsed, days: st.days, status: st.status };
+  }));
+  return out;
+}
+
 const handlers = {
+  'prog:extras': async (items) => programExtras(items),
   'sys:info': sysInfo,
   'clean:categories': async () => cleaner.publicCategories(),
   'clean:scan': async (ids) => cleaner.scan(ids),
