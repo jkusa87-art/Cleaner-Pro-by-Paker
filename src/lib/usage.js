@@ -97,4 +97,15 @@ function parseInstallDate(s) {
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
 }
 
-module.exports = { loadUsage, iconFile, exeCandidates, lastUsedFor, usageStatus, parseInstallDate, IGNORE };
+// Ścieżka pliku z polecenia autostartu: „"C:\a b\x.exe" --arg”, „C:\a b\x.exe -arg”, „%SystemRoot%\x.exe”.
+function exeFromCommand(cmd, env = process.env) {
+  let s = String(cmd || '').trim();
+  if (!s) return null;
+  const quoted = /^"([^"]+)"/.exec(s);
+  if (quoted) s = quoted[1];
+  else { const m = /^(.+?\.(?:exe|lnk|bat|cmd|vbs|ico))(?:\s|$)/i.exec(s); if (m) s = m[1]; }
+  s = s.replace(/%([^%]+)%/g, (all, n) => env[n] || env[n.toUpperCase()] || all);
+  return /\.(exe|lnk|bat|cmd|vbs|ico)$/i.test(s) && path.isAbsolute(s) && !/%/.test(s) ? s : null;
+}
+
+module.exports = { exeFromCommand, loadUsage, iconFile, exeCandidates, lastUsedFor, usageStatus, parseInstallDate, IGNORE };

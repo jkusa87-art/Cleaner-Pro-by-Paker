@@ -39,6 +39,27 @@ async function sysInfo() {
   return { os: windowsName(os.release(), ed && ed.data, dv && dv.data), host: os.hostname(), cpu: (os.cpus()[0] || {}).model || '', ramTotal: os.totalmem(), ramFree: os.freemem(), diskFree: free, diskTotal: total, admin: await isAdmin(), version: app.getVersion() };
 }
 
+// Ikona pliku jako data URL 32x32 (z .ico, z .exe/.lnk przez powłokę Windows) albo null.
+async function iconFor(f) {
+  if (!f) return null;
+  try {
+    const img = /\.ico$/i.test(f) ? nativeImage.createFromPath(f) : await app.getFileIcon(f, { size: 'normal' });
+    return img && !img.isEmpty() ? img.resize({ width: 32, height: 32 }).toDataURL() : null;
+  } catch { return null; }
+}
+
+// Ikony elementów autostartu: id -> data URL (plik wyciągany z polecenia).
+async function startupIcons(items) {
+  const out = {}; const cache = new Map();
+  for (const it of (items || []).slice(0, 300)) {
+    const f = usage.exeFromCommand(it.command);
+    if (!f) continue;
+    if (!cache.has(f)) cache.set(f, await iconFor(f));
+    if (cache.get(f)) out[it.id] = cache.get(f);
+  }
+  return out;
+}
+
 // Ikony i ostatnie użycie programów (ładowane po wyświetleniu listy, bo trwa dłużej).
 async function programExtras(items) {
   const use = await usage.loadUsage();
@@ -48,13 +69,7 @@ async function programExtras(items) {
     const lastUsed = usage.lastUsedFor(exes, use);
     const st = usage.usageStatus(lastUsed, usage.parseInstallDate(p.date), now);
     let icon = null;
-    for (const f of [usage.iconFile(p.icon), ...exes.slice(0, 3)]) {
-      if (!f) continue;
-      try {
-        const img = /\.ico$/i.test(f) ? nativeImage.createFromPath(f) : await app.getFileIcon(f, { size: 'normal' });
-        if (img && !img.isEmpty()) { icon = img.resize({ width: 32, height: 32 }).toDataURL(); break; }
-      } catch { /* następny kandydat */ }
-    }
+    for (const f of [usage.iconFile(p.icon), ...exes.slice(0, 3)]) { icon = await iconFor(f); if (icon) break; }
     out[p.key] = { icon, lastUsed, days: st.days, status: st.status };
   }));
   return out;
@@ -62,6 +77,7 @@ async function programExtras(items) {
 
 const handlers = {
   'prog:present': async (keys) => uninstall.present(keys),
+  'startup:icons': async (items) => startupIcons(items),
   'prog:extras': async (items) => programExtras(items),
   'sys:info': sysInfo,
   'clean:categories': async () => cleaner.publicCategories(),
