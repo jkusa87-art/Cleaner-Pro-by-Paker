@@ -17,9 +17,18 @@ const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB
 let toastT;
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 5500); }
 const confirmBox = (message, title) => call('confirm', { message, title });
+let working = 0;
+function mascot(on) {
+  working = Math.max(0, working + (on ? 1 : -1));
+  const m = $('#mascot'); const img = $('#mascotImg');
+  const active = working > 0;
+  m.classList.toggle('work', active);
+  const want = active ? 'img/witch-anim.webp' : 'img/mascot-idle.png';
+  if (!img.src.endsWith(want)) img.src = want;
+}
 const busy = (btn, label, fn) => async () => {
-  const old = btn.textContent; btn.disabled = true; btn.replaceChildren(h('span', { class: 'spin' }), label);
-  try { await fn(); } catch (e) { toast('Błąd: ' + e.message, true); } finally { btn.disabled = false; btn.textContent = old; }
+  const old = btn.textContent; btn.disabled = true; btn.replaceChildren(h('span', { class: 'spin' }), label); mascot(true);
+  try { await fn(); } catch (e) { toast('Błąd: ' + e.message, true); } finally { mascot(false); btn.disabled = false; btn.textContent = old; }
 };
 function button(text, cls, fn, label) { const b = h('button', { class: 'btn ' + (cls || '') }, text); b.addEventListener('click', busy(b, label || 'Pracuję…', () => fn(b))); return b; }
 const check = (checked) => { const c = h('input', { type: 'checkbox' }); c.checked = !!checked; return c; };
