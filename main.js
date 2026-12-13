@@ -12,6 +12,8 @@ const browsers = require('./src/lib/browsers');
 const adblock = require('./src/lib/adblock');
 const privacy = require('./src/lib/privacy');
 const { run } = require('./src/lib/exec');
+const { regGet } = require('./src/lib/reg');
+const { windowsName } = require('./src/lib/sysname');
 
 let win;
 function createWindow() {
@@ -31,7 +33,9 @@ async function isAdmin() { return (await run('fltmc.exe')).ok; }
 async function sysInfo() {
   let free = 0; let total = 0;
   try { const s = await fs.promises.statfs(process.env.SystemDrive ? process.env.SystemDrive + '\\' : 'C:\\'); free = s.bavail * s.bsize; total = s.blocks * s.bsize; } catch { /* brak */ }
-  return { os: os.type() + ' ' + os.release(), host: os.hostname(), cpu: (os.cpus()[0] || {}).model || '', ramTotal: os.totalmem(), ramFree: os.freemem(), diskFree: free, diskTotal: total, admin: await isAdmin(), version: app.getVersion() };
+  const CV = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
+  const ed = await regGet(CV, 'EditionID'); const dv = (await regGet(CV, 'DisplayVersion')) || (await regGet(CV, 'ReleaseId'));
+  return { os: windowsName(os.release(), ed && ed.data, dv && dv.data), host: os.hostname(), cpu: (os.cpus()[0] || {}).model || '', ramTotal: os.totalmem(), ramFree: os.freemem(), diskFree: free, diskTotal: total, admin: await isAdmin(), version: app.getVersion() };
 }
 
 const handlers = {

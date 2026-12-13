@@ -212,12 +212,12 @@ async function renderBrowsers() {
 
 // ---------- REKLAMY ----------
 async function renderAds() {
-  const box = h('div', {}, ...head('Blokada reklam', 'Dwie warstwy: lista blokad w pliku hosts (cały system) oraz uBlock Origin instalowany w przeglądarkach.'));
+  const box = h('div', {}, ...head('Blokada reklam', 'Dwie warstwy: lista blokad w pliku hosts (cały system) oraz AdGuard AdBlocker instalowany w przeglądarkach.'));
   const st = await call('ads:status');
   box.append(h('div', { class: 'card' }, h('div', { class: 'row' },
     h('div', { class: 'grow' }, h('b', {}, 'Blokada reklam i śledzenia w całym systemie (plik hosts)'), h('div', { class: 'sub', style: 'margin:4px 0 0' }, 'Blokuje domeny reklamowe we wszystkich przeglądarkach i aplikacjach. ' + (st.hosts.active ? 'Aktywna: ' + st.hosts.count + ' domen.' : 'Nieaktywna.') + ' Nie usuwa reklam YouTube.')),
     swtch(st.hosts.active, async (i) => { try { const r = await call('ads:hosts', i.checked); if (!r.ok) throw new Error(r.error); toast(i.checked ? 'Włączono (' + r.count + ' domen, lista ' + (r.source === 'online' ? 'aktualna z internetu' : 'awaryjna offline') + ').' : 'Wyłączono.'); go('ads'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }))));
-  const c = h('div', { class: 'card' }, h('b', {}, 'Blokery reklam w przeglądarkach'), h('p', { class: 'sub', style: 'margin:4px 0 8px' }, 'Instalowane zasadą przeglądarki (z oficjalnych sklepów). Chrome i Edge dostają uBlock Origin Lite, Firefox pełny uBlock Origin. Brave ma wbudowane blokowanie (Shields).'));
+  const c = h('div', { class: 'card' }, h('b', {}, 'Blokery reklam w przeglądarkach'), h('p', { class: 'sub', style: 'margin:4px 0 8px' }, 'Instalowane zasadą przeglądarki (z oficjalnych sklepów). Chrome, Edge i Firefox dostają AdGuard AdBlocker. Brave ma wbudowane blokowanie (Shields).'));
   for (const e of st.ext) c.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, e.name), h('small', {}, e.ext)), swtch(e.active, async (i) => { const ok = await call('ads:ext', { id: e.id, enable: i.checked }); if (!ok) { i.checked = !i.checked; toast('Nie udało się (uprawnienia administratora?)', true); } else toast(i.checked ? 'Dodatek pojawi się po restarcie przeglądarki.' : 'Zasada usunięta (dodatek odinstaluj ręcznie, jeśli chcesz).'); })));
   box.append(c); return box;
 }

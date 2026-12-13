@@ -17,13 +17,18 @@ function ps(script) {
 }
 
 // Wynik skryptu jako tablica obiektów (skrypt ma wypisać obiekty do potoku).
+// Skrypt jest opakowany w blok: samo doklejenie „| ConvertTo-Json” po wieloliniowym skrypcie
+// zaczynałoby linię od „|”, co w PowerShellu jest błędem składni (wynik pusty).
+function jsonScript(script) {
+  return '@(& {\n' + script + '\n}) | ConvertTo-Json -Depth 4 -Compress';
+}
 async function psJson(script) {
-  const r = await ps(script + ' | ConvertTo-Json -Depth 4 -Compress');
+  const r = await ps(jsonScript(script));
   return parseJsonList(r.stdout);
 }
 
 function parseJsonList(text) {
-  const t = (text || '').trim();
+  const t = (text || '').replace(/^\uFEFF/, '').trim();
   if (!t) return [];
   try {
     const v = JSON.parse(t);
@@ -34,4 +39,4 @@ function parseJsonList(text) {
 // Dla literałów wstawianych do skryptów PS w apostrofach.
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
-module.exports = { run, ps, psJson, parseJsonList, q };
+module.exports = { run, ps, psJson, jsonScript, parseJsonList, q };

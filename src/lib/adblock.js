@@ -80,14 +80,16 @@ async function disableHosts() {
   return { ok: true };
 }
 
-// ---------- uBlock Origin (Lite) przez zasady przeglądarek ----------
+// ---------- AdGuard AdBlocker przez zasady przeglądarek ----------
 const BROWSER_POLICIES = [
-  { id: 'chrome', name: 'Google Chrome', key: 'HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\ExtensionInstallForcelist', value: 'ddkjiahejlhfcafbddmgiahcphecmpfh;https://clients2.google.com/service/update2/crx', ext: 'uBlock Origin Lite' },
-  { id: 'edge', name: 'Microsoft Edge', key: 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\ExtensionInstallForcelist', value: 'cimighlppcgcoapaliogpjjdehbnofhn;https://edge.microsoft.com/extensionwebstorebase/v1/crx', ext: 'uBlock Origin Lite' },
+  { id: 'chrome', name: 'Google Chrome', key: 'HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\ExtensionInstallForcelist', value: 'bgnkhhnnamicmpeenaelnjfhikgbkllg;https://clients2.google.com/service/update2/crx', ext: 'AdGuard AdBlocker' },
+  { id: 'edge', name: 'Microsoft Edge', key: 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\\ExtensionInstallForcelist', value: 'pdffkfellgipmhklpdmokmckkkfcopbh;https://edge.microsoft.com/extensionwebstorebase/v1/crx', ext: 'AdGuard AdBlocker' },
 ];
-const POLICY_NAME = '9901';
-const FF_ID = 'uBlock0@raymondhill.net';
-const FF_URL = 'https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi';
+const POLICY_NAME = '9902';
+const OLD_POLICY_NAME = '9901'; // zasada z wcześniejszych wersji (uBlock Origin) – usuwana przy włączeniu AdGuarda
+const FF_ID = 'adguardadblocker@adguard.com';
+const FF_URL = 'https://addons.mozilla.org/firefox/downloads/latest/adguard-adblocker/latest.xpi';
+const FF_OLD_ID = 'uBlock0@raymondhill.net';
 
 function firefoxPolicyFile() {
   const pf = [env('ProgramFiles', 'C:\\Program Files'), env('ProgramFiles(x86)', 'C:\\Program Files (x86)')];
@@ -105,7 +107,7 @@ async function extStatus() {
   if (ff) {
     let active = false;
     try { const j = JSON.parse(await fsp.readFile(path.join(ff, 'distribution', 'policies.json'), 'utf8')); active = !!(j.policies && j.policies.ExtensionSettings && j.policies.ExtensionSettings[FF_ID]); } catch { /* brak */ }
-    out.push({ id: 'firefox', name: 'Mozilla Firefox', ext: 'uBlock Origin', active });
+    out.push({ id: 'firefox', name: 'Mozilla Firefox', ext: 'AdGuard AdBlocker', active });
   }
   return out;
 }
@@ -117,12 +119,14 @@ async function setExt(id, enable) {
     let j = { policies: {} };
     try { j = JSON.parse((await fsp.readFile(file, 'utf8')).replace(/^\uFEFF/, '')); } catch { /* nowy */ }
     j.policies = j.policies || {}; j.policies.ExtensionSettings = j.policies.ExtensionSettings || {};
+    delete j.policies.ExtensionSettings[FF_OLD_ID];
     if (enable) j.policies.ExtensionSettings[FF_ID] = { installation_mode: 'normal_installed', install_url: FF_URL };
     else delete j.policies.ExtensionSettings[FF_ID];
     try { await fsp.mkdir(path.dirname(file), { recursive: true }); await fsp.writeFile(file, JSON.stringify(j, null, 2)); return true; } catch { return false; }
   }
   const b = BROWSER_POLICIES.find((x) => x.id === id);
   if (!b) return false;
+  await regDeleteValue(b.key, OLD_POLICY_NAME);
   return enable ? regSet(b.key, POLICY_NAME, 'REG_SZ', b.value) : regDeleteValue(b.key, POLICY_NAME);
 }
 
