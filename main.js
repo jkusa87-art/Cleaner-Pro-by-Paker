@@ -61,6 +61,7 @@ async function programExtras(items) {
 }
 
 const handlers = {
+  'prog:present': async (keys) => uninstall.present(keys),
   'prog:extras': async (items) => programExtras(items),
   'sys:info': sysInfo,
   'clean:categories': async () => cleaner.publicCategories(),

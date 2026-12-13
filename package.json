@@ -1,7 +1,7 @@
 {
   "name": "cleaner-pro-by-paker",
   "productName": "Cleaner Pro by Paker",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Czyści i przyspiesza Windows: śmieci, rejestr, autostart, programy, dodatki przeglądarek, reklamy, powiadomienia.",
   "main": "main.js",
   "author": "Paker",

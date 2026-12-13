@@ -185,6 +185,26 @@ async function renderPrograms() {
   const box = h('div', {}, ...head('Programy', 'Odinstaluj programy zainstalowane w systemie. Przy każdym widać, kiedy ostatnio go uruchomiono (na podstawie śladów Windows: Prefetch i UserAssist – to przybliżenie, nie pewnik).'));
   const progs = await call('prog:list'); const list = h('div', { class: 'list' });
   let extras = {}; let rareOnly = false; let q = '';
+  // Po uruchomieniu deinstalatora pilnujemy wpisu w rejestrze: gdy zniknie, program znika z listy (bez ręcznego odświeżania).
+  const pending = new Map(); let timer = null; let checking = false;
+  const check = async () => {
+    if (checking) return; checking = true;
+    try {
+      if (!box.isConnected || !pending.size) { clearInterval(timer); timer = null; if (!box.isConnected) window.removeEventListener('focus', check); return; }
+      const still = new Set(await call('prog:present', [...pending.keys()]));
+      let changed = false;
+      for (const [key, name] of [...pending]) {
+        if (still.has(key)) continue;
+        pending.delete(key); changed = true;
+        const i = progs.findIndex((x) => x.key === key); if (i >= 0) progs.splice(i, 1);
+        toast('Odinstalowano: ' + name);
+      }
+      if (changed) { count.textContent = progs.length + ' programów'; draw(); }
+      if (!pending.size) { clearInterval(timer); timer = null; }
+    } catch { /* spróbujemy przy następnym sprawdzeniu */ } finally { checking = false; }
+  };
+  const watch = (p) => { pending.set(p.key, p.name); if (!timer) timer = setInterval(check, 3000); };
+  window.addEventListener('focus', check);
   const draw = () => {
     list.replaceChildren();
     const f = progs.filter((p) => (p.name + p.publisher).toLowerCase().includes(q.toLowerCase()) && (!rareOnly || RARE(extras[p.key])));
@@ -195,8 +215,8 @@ async function renderPrograms() {
       const ico = x && x.icon ? h('img', { class: 'pico', src: x.icon, alt: '' }) : h('span', { class: 'pico ph' }, (p.name[0] || '?').toUpperCase());
       list.append(h('div', { class: 'item' }, ico, h('div', { class: 't' }, h('b', {}, p.name), h('small', {}, [p.publisher, p.version, p.date].filter(Boolean).join(' · ')), usageLine(x)),
         h('span', { class: 'size' }, p.sizeKB ? fmt(p.sizeKB * 1024) : ''),
-        button('Odinstaluj', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '”?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: false }); toast(r.ok ? 'Uruchomiono deinstalator. Po zakończeniu odśwież listę.' : r.error, !r.ok); }, '…'),
-        p.hasQuiet ? button('Cicho', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '” w trybie cichym?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: true }); toast(r.ok ? 'Uruchomiono.' : r.error, !r.ok); }, '…') : null,
+        button('Odinstaluj', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '”?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: false }); if (r.ok) watch(p); toast(r.ok ? 'Uruchomiono deinstalator – lista odświeży się sama po jego zakończeniu.' : r.error, !r.ok); }, '…'),
+        p.hasQuiet ? button('Cicho', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '” w trybie cichym?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: true }); if (r.ok) watch(p); toast(r.ok ? 'Uruchomiono – lista odświeży się sama po zakończeniu.' : r.error, !r.ok); }, '…') : null,
         button('Usuń wpis', 'sm danger', async () => { if (!(await confirmBox('Usunąć TYLKO wpis „' + p.name + '” z listy (program zostanie na dysku)? Użyj, gdy deinstalator nie działa.'))) return; const ok = await call('prog:forget', p.key); toast(ok ? 'Wpis usunięty (kopia w kopiach rejestru).' : 'Nie udało się.', !ok); if (ok) go('programs'); }, '…')));
     }
   };
