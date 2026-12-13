@@ -43,7 +43,7 @@ async function sysInfo() {
 async function iconFor(f) {
   if (!f) return null;
   try {
-    const img = /\.ico$/i.test(f) ? nativeImage.createFromPath(f) : await app.getFileIcon(f, { size: 'normal' });
+    const img = /\.(ico|png)$/i.test(f) ? nativeImage.createFromPath(f) : await app.getFileIcon(f, { size: 'normal' });
     return img && !img.isEmpty() ? img.resize({ width: 32, height: 32 }).toDataURL() : null;
   } catch { return null; }
 }
@@ -51,8 +51,10 @@ async function iconFor(f) {
 // Ikony elementów autostartu: id -> data URL (plik wyciągany z polecenia).
 async function startupIcons(items) {
   const out = {}; const cache = new Map();
+  const uwp = (items || []).filter((it) => /^uwp\|/.test(it.id)).map((it) => it.id.split('|')[1]);
+  const logos = uwp.length ? await startup.uwpLogos([...new Set(uwp)]).catch(() => ({})) : {};
   for (const it of (items || []).slice(0, 300)) {
-    const f = usage.exeFromCommand(it.command);
+    const f = /^uwp\|/.test(it.id) ? logos[it.id.split('|')[1]] : usage.exeFromCommand(it.command);
     if (!f) continue;
     if (!cache.has(f)) cache.set(f, await iconFor(f));
     if (cache.get(f)) out[it.id] = cache.get(f);
