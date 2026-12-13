@@ -1,0 +1,29 @@
+# Cleaner Pro by Paker
+
+Czyści i przyspiesza Windows. Odpowiednik CCleanera + debloatera w jednej aplikacji (Electron).
+
+## Funkcje
+- **Czyszczenie**: pliki tymczasowe, kosz, miniatury, cache Windows Update, zrzuty awarii, cache DirectX, cache przeglądarek (Chrome, Edge, Brave, Vivaldi, Opera, Firefox), Discord, Teams, Spotify, Steam; opcjonalnie historia i ciasteczka.
+- **Rejestr**: martwe wpisy odinstalowania, App Paths, współdzielone DLL, MUI Cache, autostart i foldery instalatora wskazujące na nieistniejące pliki. Przed naprawą automatyczna kopia `.reg` i przywracanie jednym kliknięciem.
+- **Programy**: lista, odinstalowanie (zwykłe/ciche), usunięcie uszkodzonego wpisu.
+- **Autostart**: rejestr, foldery Autostart i zaplanowane zadania – wyłącz/włącz/usuń.
+- **Przeglądarki**: lista dodatków, usuwanie (Chromium przez zasadę blokady, Firefox przez usunięcie .xpi).
+- **Blokada reklam**: lista domen w pliku hosts (cały system) + uBlock Origin (Lite) instalowany zasadą przeglądarki.
+- **Powiadomienia i prywatność**: ~20 odwracalnych ustawień (toasty, reklamy w Start, telemetria, Copilot, Bing w wyszukiwarce, widżety, klasyczne menu Win11…).
+- **Ikona**: `art/cleanerpro.svg` (źródło), `build/icon.ico`.
+- **Debloat aplikacji**: usuwanie preinstalowanych aplikacji (Sklep, Kalkulator, Zdjęcia itp. są chronione).
+
+## Uruchomienie / budowanie
+```
+npm install
+npm start        # tryb deweloperski (samo poprosi o administratora)
+npm test         # testy logiki
+npm run dist     # instalator NSIS w dist/ (na Windows)
+```
+Tag `vX.Y.Z` uruchamia workflow GitHub Actions, który buduje instalator i dodaje go do wydania.
+
+## Bezpieczeństwo
+- Usuwane są wyłącznie ścieżki z wbudowanej listy; korzenie dysków i foldery systemowe są zablokowane, dowiązania symboliczne nie są śledzone.
+- Rejestr: tylko skanowane gałęzie (biała lista), zawsze z kopią zapasową.
+- Ustawienia prywatności zapamiętują oryginalne wartości i da się je cofnąć.
+- Dane programu: `%APPDATA%\CleanerPro`.

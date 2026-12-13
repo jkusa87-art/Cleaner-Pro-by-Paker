@@ -1,0 +1,89 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const path = require('path');
+const os = require('os');
+const fs = require('fs');
+
+const cleaner = require('./src/lib/cleaner');
+const registry = require('./src/lib/registry');
+const startup = require('./src/lib/startup');
+const uninstall = require('./src/lib/uninstall');
+const browsers = require('./src/lib/browsers');
+const adblock = require('./src/lib/adblock');
+const privacy = require('./src/lib/privacy');
+const { run } = require('./src/lib/exec');
+
+let win;
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1180, height: 760, minWidth: 980, minHeight: 640, backgroundColor: '#0f1420', title: 'Cleaner Pro by Paker',
+    autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  win.removeMenu();
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+}
+
+async function isAdmin() { return (await run('fltmc.exe')).ok; }
+
+async function sysInfo() {
+  let free = 0; let total = 0;
+  try { const s = await fs.promises.statfs(process.env.SystemDrive ? process.env.SystemDrive + '\\' : 'C:\\'); free = s.bavail * s.bsize; total = s.blocks * s.bsize; } catch { /* brak */ }
+  return { os: os.type() + ' ' + os.release(), host: os.hostname(), cpu: (os.cpus()[0] || {}).model || '', ramTotal: os.totalmem(), ramFree: os.freemem(), diskFree: free, diskTotal: total, admin: await isAdmin(), version: app.getVersion() };
+}
+
+const handlers = {
+  'sys:info': sysInfo,
+  'clean:categories': async () => cleaner.publicCategories(),
+  'clean:scan': async (ids) => cleaner.scan(ids),
+  'clean:run': async (ids) => cleaner.clean(ids),
+  'reg:scan': async () => registry.scan(),
+  'reg:fix': async (issues) => registry.fix(issues),
+  'reg:backups': async () => registry.listBackups(),
+  'reg:restore': async (id) => registry.restoreBackup(id),
+  'startup:list': async () => startup.list(),
+  'startup:toggle': async ({ id, enabled }) => startup.setEnabled(id, !!enabled),
+  'startup:remove': async (id) => startup.remove(id),
+  'prog:list': async () => uninstall.listPrograms(),
+  'prog:uninstall': async ({ key, silent }) => uninstall.uninstall(key, !!silent),
+  'prog:forget': async (key) => uninstall.forgetEntry(key),
+  'apps:list': async () => uninstall.listApps(),
+  'apps:remove': async ({ items, allUsers }) => uninstall.removeApps(items, !!allUsers),
+  'br:list': async () => browsers.list(),
+  'br:remove': async (item) => browsers.remove(item),
+  'br:unblock': async ({ browser, id }) => browsers.unblockChromium(browser, id),
+  'ads:status': async () => ({ hosts: await adblock.hostsStatus(), ext: await adblock.extStatus() }),
+  'ads:hosts': async (enable) => (enable ? adblock.enableHosts() : adblock.disableHosts()),
+  'ads:ext': async ({ id, enable }) => adblock.setExt(id, !!enable),
+  'tweaks:list': async () => privacy.list(),
+  'tweaks:apply': async (id) => privacy.apply(id),
+  'tweaks:revert': async (id) => privacy.revert(id),
+  'restore-point': async () => privacy.createRestorePoint(),
+  'open-url': async (url) => { if (/^https:\/\/(jkusa87-art\.github\.io|github\.com\/jkusa87-art)\//.test(url)) await shell.openExternal(url); return true; },
+  'confirm': async ({ title, message }) => {
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Anuluj', 'Tak, kontynuuj'], defaultId: 0, cancelId: 0, title: title || 'Potwierdź', message: message || '' });
+    return r.response === 1;
+  },
+};
+
+for (const [ch, fn] of Object.entries(handlers)) {
+  ipcMain.handle(ch, async (_e, arg) => {
+    try { return { ok: true, data: await fn(arg) }; } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
+  });
+}
+
+async function elevateIfNeeded() {
+  if (process.platform !== 'win32' || process.argv.includes('--elevated') || await isAdmin()) return false;
+  const args = (app.isPackaged ? [] : [app.getAppPath()]).concat('--elevated');
+  const list = args.map((a) => "'" + a.replace(/'/g, "''") + "'").join(',');
+  const r = await run('powershell.exe', ['-NoProfile', '-Command', 'Start-Process -FilePath \'' + process.execPath.replace(/'/g, "''") + '\' -ArgumentList ' + list + ' -Verb RunAs']);
+  return r.ok; // gdy użytkownik odmówi UAC, zostajemy w trybie bez uprawnień
+}
+
+app.whenReady().then(async () => {
+  if (await elevateIfNeeded()) return app.quit();
+  createWindow();
+});
+app.on('window-all-closed', () => app.quit());

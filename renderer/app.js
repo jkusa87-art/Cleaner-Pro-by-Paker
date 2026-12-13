@@ -1,0 +1,257 @@
+'use strict';
+// ---------- pomocnicze ----------
+const call = (ch, arg) => window.api.call(ch, arg);
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (v === true) el.setAttribute(k, '');
+    else if (v !== false && v != null) el.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return el;
+}
+const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; const i = Math.min(4, Math.floor(Math.log(b) / Math.log(1024))); return (b / 1024 ** i).toFixed(i ? 1 : 0) + ' ' + u[i]; };
+let toastT;
+function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 5500); }
+const confirmBox = (message, title) => call('confirm', { message, title });
+const busy = (btn, label, fn) => async () => {
+  const old = btn.textContent; btn.disabled = true; btn.replaceChildren(h('span', { class: 'spin' }), label);
+  try { await fn(); } catch (e) { toast('Błąd: ' + e.message, true); } finally { btn.disabled = false; btn.textContent = old; }
+};
+function button(text, cls, fn, label) { const b = h('button', { class: 'btn ' + (cls || '') }, text); b.addEventListener('click', busy(b, label || 'Pracuję…', () => fn(b))); return b; }
+const check = (checked) => { const c = h('input', { type: 'checkbox' }); c.checked = !!checked; return c; };
+function swtch(on, onChange) { const i = h('input', { type: 'checkbox' }); i.checked = on; i.addEventListener('change', () => onChange(i)); return h('label', { class: 'sw' }, i, h('i')); }
+const grouped = (arr, key) => arr.reduce((m, x) => ((m[x[key]] = m[x[key]] || []).push(x), m), {});
+
+// ---------- stan ----------
+const S = { cats: [], scan: {}, regIssues: null, info: null };
+
+const PAGES = [
+  { id: 'home', icon: '◉', label: 'Stan systemu' },
+  { id: 'clean', icon: '🧹', label: 'Czyszczenie' },
+  { id: 'registry', icon: '🗂', label: 'Rejestr' },
+  { id: 'programs', icon: '📦', label: 'Programy' },
+  { id: 'startup', icon: '🚀', label: 'Autostart' },
+  { id: 'browsers', icon: '🌐', label: 'Przeglądarki' },
+  { id: 'ads', icon: '🛡', label: 'Blokada reklam' },
+  { id: 'privacy', icon: '🔔', label: 'Powiadomienia i prywatność' },
+  { id: 'debloat', icon: '✂', label: 'Debloat aplikacji' },
+];
+function buildNav() {
+  const nav = $('#nav');
+  for (const p of PAGES) nav.append(h('button', { 'data-id': p.id, onclick: () => go(p.id) }, h('span', {}, p.icon), p.label));
+}
+async function go(id) {
+  document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
+  const v = $('#view'); v.replaceChildren(h('p', { class: 'sub' }, h('span', { class: 'spin' }), 'Ładowanie…'));
+  try { const el = await RENDER[id](); v.replaceChildren(el); } catch (e) { v.replaceChildren(h('div', { class: 'empty' }, 'Błąd: ' + e.message)); }
+}
+const head = (t, s) => [h('h1', {}, t), h('p', { class: 'sub' }, s)];
+
+// ---------- STAN SYSTEMU ----------
+async function renderHome() {
+  const i = S.info;
+  const box = h('div', {}, ...head('Stan systemu', 'Szybka analiza: śmieci, rejestr i autostart w jednym kliknięciu.'));
+  const diskUsed = i.diskTotal ? (1 - i.diskFree / i.diskTotal) * 100 : 0;
+  box.append(h('div', { class: 'cards' },
+    h('div', { class: 'stat' }, h('b', {}, i.os), h('span', {}, i.host)),
+    h('div', { class: 'stat' }, h('b', {}, fmt(i.ramTotal - i.ramFree) + ' / ' + fmt(i.ramTotal)), h('span', {}, 'RAM w użyciu')),
+    h('div', { class: 'stat' }, h('b', {}, fmt(i.diskFree) + ' wolne'), h('span', {}, 'Dysk systemowy z ' + fmt(i.diskTotal)), h('div', { class: 'bar' }, h('i', { style: 'width:' + diskUsed.toFixed(0) + '%' })))));
+  const out = h('div', {});
+  const btn = button('Analizuj komputer', 'pri', async () => {
+    out.replaceChildren();
+    const ids = S.cats.filter((c) => c.def).map((c) => c.id);
+    const [scan, issues, st] = await Promise.all([call('clean:scan', ids), call('reg:scan'), call('startup:list')]);
+    S.scan = Object.assign(S.scan, Object.fromEntries(scan.map((s) => [s.id, s])));
+    S.regIssues = issues;
+    const total = scan.reduce((a, s) => a + s.bytes, 0);
+    out.append(h('div', { class: 'cards' },
+      h('div', { class: 'stat' }, h('b', {}, fmt(total)), h('span', {}, 'do odzyskania (domyślne kategorie)')),
+      h('div', { class: 'stat' }, h('b', {}, issues.length), h('span', {}, 'problemów w rejestrze')),
+      h('div', { class: 'stat' }, h('b', {}, st.filter((x) => x.enabled).length), h('span', {}, 'programów w autostarcie'))),
+      h('div', { class: 'row' }, button('Przejdź do czyszczenia', '', () => go('clean')), button('Przejdź do rejestru', '', () => go('registry')), button('Przejdź do autostartu', '', () => go('startup'))));
+  }, 'Analizuję…');
+  box.append(btn, h('div', { style: 'height:16px' }), out);
+  return box;
+}
+
+// ---------- CZYSZCZENIE ----------
+async function renderClean() {
+  const box = h('div', {}, ...head('Czyszczenie', 'Zaznacz, co usunąć. Pliki zajęte przez działające programy zostaną pominięte.'));
+  const checks = new Map(); const sizeEls = new Map();
+  const list = h('div', {});
+  for (const [g, cats] of Object.entries(grouped(S.cats, 'group'))) {
+    list.append(h('div', { class: 'grp' }, g));
+    const card = h('div', { class: 'list' });
+    for (const c of cats) {
+      const cb = check(c.def); checks.set(c.id, cb);
+      const sz = h('span', { class: 'size' }, S.scan[c.id] ? fmt(S.scan[c.id].bytes) : '—'); sizeEls.set(c.id, sz);
+      card.append(h('label', { class: 'item' }, cb, h('div', { class: 't' }, h('b', {}, c.name), h('small', {}, c.desc)), sz));
+    }
+    list.append(card);
+  }
+  const selected = () => [...checks].filter(([, c]) => c.checked).map(([id]) => id);
+  const total = h('span', { class: 'tag g' }, '');
+  const upd = () => { total.textContent = 'Zaznaczone: ' + fmt(selected().reduce((a, id) => a + ((S.scan[id] || {}).bytes || 0), 0)); };
+  const scanBtn = button('Analizuj', '', async () => {
+    const res = await call('clean:scan', selected());
+    for (const r of res) { S.scan[r.id] = r; sizeEls.get(r.id).textContent = fmt(r.bytes) + (r.count ? ' · ' + r.count + ' plików' : ''); }
+    upd();
+  }, 'Analizuję…');
+  const cleanBtn = button('Wyczyść', 'pri', async () => {
+    const ids = selected(); if (!ids.length) return toast('Nic nie zaznaczono.');
+    if (ids.some((id) => ['br-cookies', 'ff-history', 'br-history'].includes(id)) && !(await confirmBox('Zaznaczono historię lub ciasteczka przeglądarek – zostaniesz wylogowany z serwisów. Kontynuować?'))) return;
+    if (!(await confirmBox('Usunąć zaznaczone pliki? Tej operacji nie można cofnąć.'))) return;
+    const res = await call('clean:run', ids);
+    const freed = res.reduce((a, r) => a + r.freed, 0); const skipped = res.reduce((a, r) => a + r.skipped, 0);
+    for (const r of res) { sizeEls.get(r.id).textContent = '✓ ' + fmt(r.freed); S.scan[r.id] = { id: r.id, bytes: 0, count: 0 }; }
+    toast('Zwolniono ' + fmt(freed) + (skipped ? ' (pominięto ' + skipped + ' używanych plików)' : '') + '.');
+  }, 'Czyszczę…');
+  const sel = h('button', { class: 'btn sm', onclick: () => { const all = [...checks.values()].every((c) => c.checked); checks.forEach((c) => (c.checked = !all)); upd(); } }, 'Zaznacz / odznacz wszystko');
+  box.append(h('div', { class: 'row' }, scanBtn, cleanBtn, sel, h('span', { class: 'grow' }), total), list);
+  box.addEventListener('change', upd); upd();
+  return box;
+}
+
+// ---------- REJESTR ----------
+async function renderRegistry() {
+  const box = h('div', {}, ...head('Rejestr', 'Wyszukuje martwe wpisy. Przed każdą naprawą tworzona jest kopia zapasowa (.reg), którą można przywrócić.'));
+  const out = h('div', {}); const checks = new Map();
+  const show = (issues) => {
+    out.replaceChildren(); checks.clear();
+    if (!issues.length) { out.append(h('div', { class: 'empty' }, '✓ Nie znaleziono problemów.')); return; }
+    for (const [g, arr] of Object.entries(grouped(issues, 'label'))) {
+      out.append(h('div', { class: 'grp' }, g + ' (' + arr.length + ')'));
+      const card = h('div', { class: 'list' });
+      for (const i of arr) { const cb = check(true); checks.set(i.id, [cb, i]); card.append(h('label', { class: 'item' }, cb, h('div', { class: 't' }, h('b', {}, i.detail || i.key), h('small', {}, i.key + (i.name ? ' → ' + i.name : ''))))); }
+      out.append(card);
+    }
+  };
+  const scanBtn = button('Skanuj w poszukiwaniu problemów', '', async () => { const r = await call('reg:scan'); S.regIssues = r; show(r); }, 'Skanuję rejestr…');
+  const fixBtn = button('Napraw zaznaczone', 'pri', async () => {
+    const sel = [...checks.values()].filter(([c]) => c.checked).map(([, i]) => i);
+    if (!sel.length) return toast('Nic nie zaznaczono.');
+    if (!(await confirmBox('Naprawić ' + sel.length + ' wpisów? Kopia zapasowa zostanie utworzona automatycznie.'))) return;
+    const r = await call('reg:fix', sel);
+    toast('Naprawiono: ' + r.fixed + (r.failed ? ', nieudane: ' + r.failed : '') + '. Kopia: ' + r.backup);
+    const left = (S.regIssues || []).filter((i) => !sel.some((s) => s.id === i.id)); S.regIssues = left; show(left); loadBackups();
+  }, 'Naprawiam…');
+  const bk = h('div', {});
+  async function loadBackups() {
+    const list = await call('reg:backups'); bk.replaceChildren(h('div', { class: 'grp' }, 'Kopie zapasowe rejestru'));
+    if (!list.length) { bk.append(h('div', { class: 'empty' }, 'Brak kopii.')); return; }
+    const card = h('div', { class: 'list' });
+    for (const b of list) card.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, new Date(b.created).toLocaleString('pl-PL')), h('small', {}, b.count + ' wpisów')),
+      button('Przywróć', 'sm', async () => { if (!(await confirmBox('Przywrócić tę kopię rejestru?'))) return; const r = await call('reg:restore', b.id); toast(r.ok ? 'Przywrócono.' : 'Przywrócono częściowo: ' + r.imported + '/' + r.total, !r.ok); }, '…')));
+    bk.append(card);
+  }
+  box.append(h('div', { class: 'row' }, scanBtn, fixBtn), out, bk);
+  if (S.regIssues) show(S.regIssues); loadBackups();
+  return box;
+}
+
+// ---------- PROGRAMY ----------
+async function renderPrograms() {
+  const box = h('div', {}, ...head('Programy', 'Odinstaluj programy zainstalowane w systemie.'));
+  const progs = await call('prog:list'); const list = h('div', { class: 'list' });
+  const draw = (q) => {
+    list.replaceChildren(); const f = progs.filter((p) => (p.name + p.publisher).toLowerCase().includes(q.toLowerCase()));
+    if (!f.length) list.append(h('div', { class: 'empty' }, 'Brak wyników.'));
+    for (const p of f) list.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, p.name), h('small', {}, [p.publisher, p.version, p.date].filter(Boolean).join(' · '))),
+      h('span', { class: 'size' }, p.sizeKB ? fmt(p.sizeKB * 1024) : ''),
+      button('Odinstaluj', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '”?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: false }); toast(r.ok ? 'Uruchomiono deinstalator. Po zakończeniu odśwież listę.' : r.error, !r.ok); }, '…'),
+      p.hasQuiet ? button('Cicho', 'sm', async () => { if (!(await confirmBox('Odinstalować „' + p.name + '” w trybie cichym?'))) return; const r = await call('prog:uninstall', { key: p.key, silent: true }); toast(r.ok ? 'Uruchomiono.' : r.error, !r.ok); }, '…') : null,
+      button('Usuń wpis', 'sm danger', async () => { if (!(await confirmBox('Usunąć TYLKO wpis „' + p.name + '” z listy (program zostanie na dysku)? Użyj, gdy deinstalator nie działa.'))) return; const ok = await call('prog:forget', p.key); toast(ok ? 'Wpis usunięty (kopia w kopiach rejestru).' : 'Nie udało się.', !ok); if (ok) { progs.splice(progs.indexOf(p), 1); draw(search.value); } }, '…')));
+  };
+  const search = h('input', { type: 'search', placeholder: 'Szukaj programu…' }); search.addEventListener('input', () => draw(search.value));
+  box.append(h('div', { class: 'row' }, search, h('span', { class: 'tag' }, progs.length + ' programów'), h('span', { class: 'grow' }), button('Odśwież', 'sm', async () => go('programs'))), h('div', { style: 'height:12px' }), list);
+  draw(''); return box;
+}
+
+// ---------- AUTOSTART ----------
+async function renderStartup() {
+  const box = h('div', {}, ...head('Autostart', 'Programy uruchamiane razem z Windows. Wyłączenie jest odwracalne, usunięcie nie.'));
+  const items = await call('startup:list'); const list = h('div', { class: 'list' });
+  if (!items.length) list.append(h('div', { class: 'empty' }, 'Brak elementów.'));
+  for (const g of Object.entries(grouped(items, 'sourceLabel'))) {
+    list.append(h('div', { class: 'item', style: 'background:var(--panel2)' }, h('b', {}, g[0])));
+    for (const it of g[1]) list.append(h('div', { class: 'item' }, swtch(it.enabled, async (i) => { try { const ok = await call('startup:toggle', { id: it.id, enabled: i.checked }); if (!ok) throw new Error('Nie udało się (wymagane uprawnienia administratora?)'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
+      h('div', { class: 't' }, h('b', {}, it.name), h('small', {}, it.command)),
+      button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…')));
+  }
+  box.append(list); return box;
+}
+
+// ---------- PRZEGLĄDARKI ----------
+async function renderBrowsers() {
+  const box = h('div', {}, ...head('Dodatki przeglądarek', 'Chrome, Edge, Brave, Vivaldi, Opera i Firefox. Usuwanie w przeglądarkach Chromium działa przez blokadę zasadą – dodatek zniknie po restarcie przeglądarki.'));
+  const exts = await call('br:list'); const list = h('div', {});
+  if (!exts.length) list.append(h('div', { class: 'empty' }, 'Nie znaleziono dodatków.'));
+  for (const [g, arr] of Object.entries(grouped(exts, 'browserName'))) {
+    list.append(h('div', { class: 'grp' }, g)); const card = h('div', { class: 'list' });
+    for (const e of arr) card.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, e.name + ' ', h('span', { class: 'tag' }, 'v' + e.version), ' ', e.blocked ? h('span', { class: 'tag w' }, 'zablokowany – zniknie po restarcie') : e.enabled ? null : h('span', { class: 'tag' }, 'wyłączony')), h('small', {}, (e.description || e.id) + ' · profil: ' + e.profile)),
+      e.blocked ? button('Odblokuj', 'sm', async () => { await call('br:unblock', { browser: e.browser, id: e.id }); go('browsers'); }, '…')
+        : e.canRemove ? button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Usunąć dodatek „' + e.name + '”?'))) return; const r = await call('br:remove', e); toast(r.ok ? (r.note || 'Usunięto.') : r.error, !r.ok); if (r.ok) go('browsers'); }, '…')
+          : h('span', { class: 'tag' }, 'usuń w przeglądarce')));
+    list.append(card);
+  }
+  box.append(list); return box;
+}
+
+// ---------- REKLAMY ----------
+async function renderAds() {
+  const box = h('div', {}, ...head('Blokada reklam', 'Dwie warstwy: lista blokad w pliku hosts (cały system) oraz uBlock Origin instalowany w przeglądarkach.'));
+  const st = await call('ads:status');
+  box.append(h('div', { class: 'card' }, h('div', { class: 'row' },
+    h('div', { class: 'grow' }, h('b', {}, 'Blokada reklam i śledzenia w całym systemie (plik hosts)'), h('div', { class: 'sub', style: 'margin:4px 0 0' }, 'Blokuje domeny reklamowe we wszystkich przeglądarkach i aplikacjach. ' + (st.hosts.active ? 'Aktywna: ' + st.hosts.count + ' domen.' : 'Nieaktywna.') + ' Nie usuwa reklam YouTube.')),
+    swtch(st.hosts.active, async (i) => { try { const r = await call('ads:hosts', i.checked); if (!r.ok) throw new Error(r.error); toast(i.checked ? 'Włączono (' + r.count + ' domen, lista ' + (r.source === 'online' ? 'aktualna z internetu' : 'awaryjna offline') + ').' : 'Wyłączono.'); go('ads'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }))));
+  const c = h('div', { class: 'card' }, h('b', {}, 'Blokery reklam w przeglądarkach'), h('p', { class: 'sub', style: 'margin:4px 0 8px' }, 'Instalowane zasadą przeglądarki (z oficjalnych sklepów). Chrome i Edge dostają uBlock Origin Lite, Firefox pełny uBlock Origin. Brave ma wbudowane blokowanie (Shields).'));
+  for (const e of st.ext) c.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, e.name), h('small', {}, e.ext)), swtch(e.active, async (i) => { const ok = await call('ads:ext', { id: e.id, enable: i.checked }); if (!ok) { i.checked = !i.checked; toast('Nie udało się (uprawnienia administratora?)', true); } else toast(i.checked ? 'Dodatek pojawi się po restarcie przeglądarki.' : 'Zasada usunięta (dodatek odinstaluj ręcznie, jeśli chcesz).'); })));
+  box.append(c); return box;
+}
+
+// ---------- POWIADOMIENIA I PRYWATNOŚĆ ----------
+async function renderPrivacy() {
+  const box = h('div', {}, ...head('Powiadomienia i prywatność', 'Każde ustawienie można cofnąć – program zapamiętuje poprzednie wartości.'));
+  const tw = await call('tweaks:list');
+  box.append(h('div', { class: 'row' }, button('Utwórz punkt przywracania', '', async () => { const ok = await call('restore-point'); toast(ok ? 'Punkt przywracania utworzony.' : 'Nie udało się (Windows pozwala na jeden punkt na 24 h; sprawdź też, czy włączona jest Ochrona systemu).', !ok); }, 'Tworzę…')));
+  for (const [g, arr] of Object.entries(grouped(tw, 'group'))) {
+    box.append(h('div', { class: 'grp' }, g)); const card = h('div', { class: 'list' });
+    for (const t of arr) card.append(h('div', { class: 'item' }, swtch(t.applied, async (i) => { try { const ok = await call(i.checked ? 'tweaks:apply' : 'tweaks:revert', t.id); if (!ok) throw new Error('Zmiana nie powiodła się'); toast((i.checked ? 'Zastosowano: ' : 'Cofnięto: ') + t.name); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
+      h('div', { class: 't' }, h('b', {}, t.name), h('small', {}, t.desc)), t.admin ? h('span', { class: 'tag w' }, 'admin') : null));
+    box.append(card);
+  }
+  return box;
+}
+
+// ---------- DEBLOAT ----------
+async function renderDebloat() {
+  const box = h('div', {}, ...head('Debloat aplikacji Windows', 'Usuń fabrycznie doinstalowane aplikacje. Zalecane do usunięcia są zaznaczone; Sklep, Kalkulator, Zdjęcia i składniki systemu są chronione.'));
+  const apps = await call('apps:list'); const checks = new Map(); const card = h('div', { class: 'list' });
+  for (const a of apps.filter((x) => !x.protected)) { const cb = check(a.bloat); checks.set(a.full, [cb, a]); card.append(h('label', { class: 'item' }, cb, h('div', { class: 't' }, h('b', {}, a.friendly, ' ', a.bloat ? h('span', { class: 'tag g' }, 'zalecane') : null), h('small', {}, a.name + ' ' + a.version)))); }
+  if (!checks.size) card.append(h('div', { class: 'empty' }, 'Brak aplikacji.'));
+  const all = check(false); all.id = 'allusers';
+  const btn = button('Usuń zaznaczone', 'pri', async () => {
+    const sel = [...checks.values()].filter(([c]) => c.checked).map(([, a]) => ({ name: a.name, full: a.full })); if (!sel.length) return toast('Nic nie zaznaczono.');
+    if (!(await confirmBox('Usunąć ' + sel.length + ' aplikacji' + (all.checked ? ' dla wszystkich użytkowników' : '') + '? Można je później zainstalować ze Sklepu.'))) return;
+    const r = await call('apps:remove', { items: sel, allUsers: all.checked }); toast('Usunięto: ' + r.filter((x) => x.ok).length + ' z ' + sel.length);
+    go('debloat');
+  }, 'Usuwam…');
+  box.append(h('div', { class: 'row' }, btn, h('label', { class: 'row' }, all, 'Dla wszystkich użytkowników i bez ponownej instalacji (wymaga admina)')), h('div', { style: 'height:12px' }), card);
+  return box;
+}
+
+const RENDER = { home: renderHome, clean: renderClean, registry: renderRegistry, programs: renderPrograms, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
+
+(async function init() {
+  buildNav();
+  try {
+    S.info = await call('sys:info'); S.cats = await call('clean:categories');
+    $('#foot').textContent = 'v' + S.info.version + ' · ' + S.info.host;
+    if (!S.info.admin) { const b = $('#banner'); b.textContent = 'Program działa bez uprawnień administratora – część funkcji (rejestr HKLM, usługi, hosts) nie zadziała. Uruchom go jako administrator.'; b.classList.remove('hidden'); }
+  } catch (e) { toast('Błąd startu: ' + e.message, true); }
+  go('home');
+})();
