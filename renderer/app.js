@@ -241,10 +241,16 @@ async function renderStartup() {
   for (const g of Object.entries(grouped(items, 'sourceLabel'))) {
     list.append(h('div', { class: 'item', style: 'background:var(--panel2)' }, h('b', {}, g[0])));
     for (const it of g[1]) list.append(h('div', { class: 'item' }, swtch(it.enabled, async (i) => { try { const ok = await call('startup:toggle', { id: it.id, enabled: i.checked }); if (!ok) throw new Error('Nie udało się (wymagane uprawnienia administratora?)'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
+      h('span', { class: 'pico ph', 'data-sid': it.id }, (it.name[0] || '?').toUpperCase()),
       h('div', { class: 't' }, h('b', {}, it.name), h('small', {}, it.command)),
       it.source === 'uwp' ? null : button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…')));
   }
-  box.append(list); return box;
+  box.append(list);
+  // ikony dochodzą po chwili – lista jest od razu użyteczna
+  call('startup:icons', items.map((i) => ({ id: i.id, command: i.command }))).then((map) => {
+    for (const el of list.querySelectorAll('[data-sid]')) { const src = (map || {})[el.getAttribute('data-sid')]; if (src) el.replaceWith(h('img', { class: 'pico', src, alt: '' })); }
+  }).catch(() => {});
+  return box;
 }
 
 // ---------- PRZEGLĄDARKI ----------

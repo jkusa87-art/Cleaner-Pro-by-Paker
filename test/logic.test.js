@@ -159,3 +159,13 @@ test('usage: DisplayIcon, ostatnie użycie i status', () => {
   assert.strictEqual(usage.usageStatus(null, now - 10 * DAY, now).status, 'unknown');
   assert.strictEqual(usage.parseInstallDate('20251228'), Date.UTC(2025, 11, 28));
 });
+
+test('usage.exeFromCommand: plik z polecenia autostartu', () => {
+  const env = { SystemRoot: 'C:\\WINDOWS' };
+  assert.strictEqual(usage.exeFromCommand('"C:\\Program Files\\A B\\x.exe" --agent'), 'C:\\Program Files\\A B\\x.exe');
+  assert.strictEqual(usage.exeFromCommand('C:\\ProgramData\\Synaptics\\Synaptics.exe'), 'C:\\ProgramData\\Synaptics\\Synaptics.exe');
+  assert.strictEqual(usage.exeFromCommand('C:\\Program Files\\A B\\x.exe -background'), 'C:\\Program Files\\A B\\x.exe');
+  assert.strictEqual(usage.exeFromCommand('%SystemRoot%\\system32\\a.exe /x', env), 'C:\\WINDOWS\\system32\\a.exe');
+  assert.strictEqual(usage.exeFromCommand('Claude', env), null);
+  assert.strictEqual(usage.exeFromCommand('', env), null);
+});
