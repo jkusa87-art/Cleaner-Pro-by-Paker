@@ -2,6 +2,7 @@ name: Build Windows installer
 on:
   push:
     tags: ['v*']
+    branches: ['test-*']
   workflow_dispatch:
     inputs:
       tag:
