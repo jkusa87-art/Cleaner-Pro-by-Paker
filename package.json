@@ -5,7 +5,7 @@
   "description": "Czyści i przyspiesza Windows: śmieci, rejestr, autostart, programy, dodatki przeglądarek, reklamy, powiadomienia.",
   "main": "main.js",
   "author": "Paker",
-  "license": "MIT",
+  "license": "GPL-3.0",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/logic.test.js",
