@@ -26,7 +26,7 @@ function createWindow() {
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://jkusa87-art.github.io/')) shell.openExternal(url); // baner
+    if (url.startsWith('https://')) shell.openExternal(url); // baner (adres z naszej listy banerów)
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e) => e.preventDefault());
