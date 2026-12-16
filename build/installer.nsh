@@ -4,8 +4,8 @@
 
 LangString T_WELCOME 1045 "Cleaner Pro by Paker"
 LangString T_WELCOME 1033 "Cleaner Pro by Paker"
-LangString T_WELCOME_TEXT 1045 "Darmowy czyściciel i przyspieszacz Windows z rodziny programów Paker – bez reklam i bez konta.$\r$\nCzyści pliki tymczasowe i rejestr (z kopią zapasową), zarządza autostartem i programami, usuwa dodatki z przeglądarek, blokuje reklamy, wyłącza telemetrię i powiadomienia oraz usuwa zbędne aplikacje Windows.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
-LangString T_WELCOME_TEXT 1033 "A free Windows cleaner and speed-up tool from the Paker family of programs – no ads and no account.$\r$\nIt cleans temp files and the registry (with a backup), manages startup items and programs, removes browser extensions, blocks ads, turns off telemetry and notifications, and removes bloatware apps.$\r$\n$\r$\nClick Next to continue."
+LangString T_WELCOME_TEXT 1045 "Darmowy czyściciel i przyspieszacz Windows z rodziny programów Paker – bez konta.$\r$\nCzyści pliki tymczasowe i rejestr (z kopią zapasową), zarządza autostartem i programami, usuwa dodatki z przeglądarek, blokuje reklamy, wyłącza telemetrię i powiadomienia oraz usuwa zbędne aplikacje Windows.$\r$\n$\r$\nKliknij Dalej, aby kontynuować."
+LangString T_WELCOME_TEXT 1033 "A free Windows cleaner and speed-up tool from the Paker family of programs – no account needed.$\r$\nIt cleans temp files and the registry (with a backup), manages startup items and programs, removes browser extensions, blocks ads, turns off telemetry and notifications, and removes bloatware apps.$\r$\n$\r$\nClick Next to continue."
 LangString T_FINISH 1045 "Gotowe"
 LangString T_FINISH 1033 "Done"
 LangString T_FINISH_TEXT 1045 "Cleaner Pro by Paker jest zainstalowany.$\r$\n$\r$\nProgram działa z uprawnieniami administratora – przed czyszczeniem rejestru zawsze robi kopię zapasową."
