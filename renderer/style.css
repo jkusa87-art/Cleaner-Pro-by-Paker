@@ -32,12 +32,12 @@ input[type=search],select{background:var(--panel2);border:1px solid var(--line);
 .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--panel2);color:var(--mut);border:1px solid var(--line)}.tag.g{color:var(--acc);border-color:#1f6b4b}.tag.w{color:var(--warn);border-color:#6b5320}
 .sw{position:relative;width:40px;height:22px;flex:none}.sw input{display:none}.sw i{position:absolute;inset:0;background:#35405c;border-radius:99px;cursor:pointer;transition:.15s}
 .sw i:after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.sw input:checked+i{background:var(--acc)}.sw input:checked+i:after{left:21px}
-.toast{position:fixed;right:22px;bottom:22px;background:var(--panel2);border:1px solid var(--acc);padding:12px 18px;border-radius:10px;max-width:420px;box-shadow:0 8px 30px #0008}
+.toast{position:fixed;right:22px;bottom:calc(22px + var(--paker-ad-h,0px));background:var(--panel2);border:1px solid var(--acc);padding:12px 18px;border-radius:10px;max-width:420px;box-shadow:0 8px 30px #0008}
 .toast.err{border-color:var(--bad)}.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:s .7s linear infinite;vertical-align:-2px;margin-right:6px}@keyframes s{to{transform:rotate(360deg)}}
 .empty{color:var(--mut);padding:26px;text-align:center}
 .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
 
-.mascot{position:fixed;right:18px;bottom:14px;width:150px;pointer-events:none;opacity:.95;transition:transform .3s,opacity .3s}.mascot img{width:100%;display:block;filter:drop-shadow(0 6px 10px #0007)}.mascot.work{transform:scale(1.12) translateY(-6px)}
+.mascot{position:fixed;right:18px;bottom:calc(14px + var(--paker-ad-h,0px));width:150px;pointer-events:none;opacity:.95;transition:transform .3s,opacity .3s}.mascot img{width:100%;display:block;filter:drop-shadow(0 6px 10px #0007)}.mascot.work{transform:scale(1.12) translateY(-6px)}
 main{padding-bottom:190px}.toast{bottom:190px}
 
 .pico{width:28px;height:28px;flex:none;border-radius:6px;object-fit:contain}
