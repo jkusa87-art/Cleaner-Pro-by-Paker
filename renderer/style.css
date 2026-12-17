@@ -44,3 +44,13 @@ main{padding-bottom:190px}.toast{bottom:190px}
 .pico.ph{display:flex;align-items:center;justify-content:center;background:var(--panel2);color:var(--mut);font-weight:600;font-size:13px;border:1px solid var(--line)}
 .use{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}.use.ok{color:var(--acc)}.use.warn{color:var(--warn)}
 button.on{outline:1px solid var(--acc);color:var(--acc)}
+
+/* Motyw jasny (ciemny jest paletą domyślną; przełącznik: paker-theme.js) */
+:root[data-theme="light"]{--bg:#f1f4fa;--panel:#ffffff;--panel2:#eef2f9;--line:#d3dbea;--text:#18202f;--mut:#58657f;--acc:#12a56b;--acc2:#1f7ae0;--warn:#b97a0a;--bad:#d03a4f}
+:root[data-theme="light"] .banner{background:#fff3dc;color:#7a4b00}
+:root[data-theme="light"] .btn.danger{border-color:#e3a3ac;color:#b3283d}
+:root[data-theme="light"] .btn.pri{color:#fff}
+:root[data-theme="light"] .tag.g{border-color:#9bd9bc}:root[data-theme="light"] .tag.w{border-color:#e6c27a}
+:root[data-theme="light"] .sw i{background:#c5cee0}
+:root[data-theme="light"] .toast{box-shadow:0 8px 30px #0003}
+#paker-theme.floating{right:24px}
