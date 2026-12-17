@@ -54,3 +54,6 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 :root[data-theme="light"] .sw i{background:#c5cee0}
 :root[data-theme="light"] .toast{box-shadow:0 8px 30px #0003}
 #paker-theme.floating{right:24px}
+
+.langsel{margin:8px 14px;background:rgba(255,255,255,.08);color:inherit;border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:6px 8px;font:inherit;max-width:calc(100% - 28px)}
+.langsel option{color:#000}
