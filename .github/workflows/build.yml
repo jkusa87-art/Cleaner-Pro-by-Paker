@@ -21,6 +21,15 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
+      - name: Instalator (NSIS)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $v = node -p "require('./package.json').version"
+          Push-Location installer
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DSRCDIR=..\dist\win-unpacked cleaner.nsi
+          if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
+          Pop-Location
       - uses: actions/upload-artifact@v4
         with: { name: Cleaner-Pro-by-Paker-installer, path: dist/CleanerPro-Windows.exe }
       - uses: softprops/action-gh-release@v2

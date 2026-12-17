@@ -1,7 +1,7 @@
 {
   "name": "cleaner-pro-by-paker",
   "productName": "Cleaner Pro by Paker",
-  "version": "1.1.9",
+  "version": "1.2.0",
   "description": "Czyści i przyspiesza Windows: śmieci, rejestr, autostart, programy, dodatki przeglądarek, reklamy, powiadomienia.",
   "main": "main.js",
   "author": "Paker",
@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test test/logic.test.js",
-    "dist": "electron-builder --win nsis --publish never"
+    "dist": "electron-builder --win dir --publish never"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -27,27 +27,9 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis",
+      "target": "dir",
       "icon": "build/icon.ico",
       "requestedExecutionLevel": "requireAdministrator"
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": true,
-      "guid": "PakerCleaner",
-      "artifactName": "CleanerPro-Windows.exe",
-      "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico",
-      "createDesktopShortcut": true,
-      "shortcutName": "Cleaner Pro by Paker",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
-      "installerHeader": "build/installerHeader.bmp",
-      "installerLanguages": [
-        "pl_PL",
-        "en_US"
-      ]
     }
   }
 }
