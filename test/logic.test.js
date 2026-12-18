@@ -92,7 +92,7 @@ test('prywatność: parsowanie sc qc i spójność definicji', () => {
 });
 
 test('czyszczenie: usuwa tylko pliki w celu, zostawia katalog główny, nie rusza symlinków i niedopasowanych plików', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-'));
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'cp-test-')));
   const target = path.join(root, 'cache-dir'); const other = path.join(root, 'keep');
   fs.mkdirSync(path.join(target, 'sub', 'deep'), { recursive: true }); fs.mkdirSync(other);
   fs.writeFileSync(path.join(target, 'a.tmp'), 'x'.repeat(100));
