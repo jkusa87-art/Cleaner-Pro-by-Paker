@@ -98,12 +98,12 @@ test('czyszczenie: usuwa tylko pliki w celu, zostawia katalog główny, nie rusz
   fs.writeFileSync(path.join(target, 'a.tmp'), 'x'.repeat(100));
   fs.writeFileSync(path.join(target, 'sub', 'deep', 'b.tmp'), 'y'.repeat(50));
   fs.writeFileSync(path.join(other, 'important.txt'), 'nie ruszać');
-  fs.symlinkSync(other, path.join(target, 'link-to-keep'));
+  fs.symlinkSync(other, path.join(target, 'link-to-keep'), process.platform === 'win32' ? 'junction' : 'dir');
   fs.writeFileSync(path.join(root, 'thumbcache_32.db'), 'z'); fs.writeFileSync(path.join(root, 'notes.txt'), 'n');
 
   const files = await cleaner.collectFiles([{ dir: target }, { dir: root, match: /^thumbcache.*\.db$/i }]);
   const names = [...files.keys()].map((p) => path.relative(root, p)).sort();
-  assert.deepStrictEqual(names, ['cache-dir/a.tmp', 'cache-dir/link-to-keep', 'cache-dir/sub/deep/b.tmp', 'thumbcache_32.db'].map((p) => p.split('/').join(path.sep)));
+  assert.deepStrictEqual(names, ['cache-dir/a.tmp', 'cache-dir/sub/deep/b.tmp', 'thumbcache_32.db'].map((p) => p.split('/').join(path.sep)));
   assert.ok(!names.some((n) => n.includes('important')), 'nie wolno wchodzić w symlink');
   for (const p of files.keys()) fs.unlinkSync(p);
   assert.ok(fs.existsSync(path.join(other, 'important.txt')));

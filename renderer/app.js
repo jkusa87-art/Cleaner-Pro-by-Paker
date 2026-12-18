@@ -112,12 +112,11 @@ async function renderClean() {
   }, 'Analizuję…');
   const cleanBtn = button('Wyczyść', 'pri', async () => {
     const ids = selected(); if (!ids.length) return toast('Nic nie zaznaczono.');
-    if (ids.some((id) => ['br-cookies', 'ff-history', 'br-history'].includes(id)) && !(await confirmBox('Zaznaczono historię lub ciasteczka przeglądarek – zostaniesz wylogowany z serwisów. Kontynuować?'))) return;
-    if (!(await confirmBox('Usunąć zaznaczone pliki? Tej operacji nie można cofnąć.'))) return;
     const res = await call('clean:run', ids);
+    if (!res.length) return;
     const freed = res.reduce((a, r) => a + r.freed, 0); const skipped = res.reduce((a, r) => a + r.skipped, 0);
     for (const r of res) { sizeEls.get(r.id).textContent = '✓ ' + fmt(r.freed); S.scan[r.id] = { id: r.id, bytes: 0, count: 0 }; }
-    toast('Zwolniono ' + fmt(freed) + (skipped ? ' (pominięto ' + skipped + ' używanych plików)' : '') + '.');
+    toast('Zwolniono ' + fmt(freed) + (skipped ? ' (pominięto ' + skipped + ' plików lub katalogów zajętych albo niespełniających warunków bezpieczeństwa)' : '') + '.');
   }, 'Czyszczę…');
   const sel = h('button', { class: 'btn sm', onclick: () => { const all = [...checks.values()].every((c) => c.checked); checks.forEach((c) => (c.checked = !all)); upd(); } }, 'Zaznacz / odznacz wszystko');
   box.append(h('div', { class: 'row' }, scanBtn, cleanBtn, sel, h('span', { class: 'grow' }), total), list);

@@ -80,6 +80,7 @@ async function programExtras(items) {
   return out;
 }
 
+let cleaning = false;
 const handlers = {
   'prog:present': async (keys) => uninstall.present(keys),
   'startup:icons': async (items) => startupIcons(items),
@@ -87,7 +88,23 @@ const handlers = {
   'sys:info': sysInfo,
   'clean:categories': async () => cleaner.publicCategories(),
   'clean:scan': async (ids) => cleaner.scan(ids),
-  'clean:run': async (ids) => cleaner.clean(ids),
+  'clean:run': async (ids) => {
+    const categories = cleaner.selectedCategories(ids);
+    if (!categories.length || cleaning) return [];
+    cleaning = true;
+    try {
+      const details = categories.map(c => '• ' + c.name).join('\n');
+      const warnings = ['Usunięcia nie można cofnąć. Zamknij aplikacje korzystające z tych plików.'];
+      if (ids.includes('recycle')) warnings.push('Kosz zostanie opróżniony ze wszystkich dysków.');
+      if (ids.some(id => ['br-cookies', 'ff-history', 'br-history'].includes(id))) warnings.push('Zamknij przeglądarki; czyszczenie ciasteczek wyloguje Cię ze stron.');
+      if (ids.includes('app-office')) warnings.push('Zapisz i zsynchronizuj wszystkie dokumenty Office.');
+      const r = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: ['Anuluj', 'Wyczyść'], defaultId: 0, cancelId: 0,
+        title: 'Potwierdź czyszczenie', message: warnings.join('\n'), detail: details
+      });
+      return r.response === 1 ? await cleaner.clean(ids) : [];
+    } finally { cleaning = false; }
+  },
   'reg:scan': async () => registry.scan(),
   'reg:fix': async (issues) => registry.fix(issues),
   'reg:backups': async () => registry.listBackups(),
