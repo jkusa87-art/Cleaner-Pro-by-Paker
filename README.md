@@ -3,7 +3,7 @@
 Czyści i przyspiesza Windows. Odpowiednik CCleanera + debloatera w jednej aplikacji (Electron).
 
 ## Funkcje
-- **Czyszczenie**: pliki tymczasowe, kosz, miniatury, cache Windows Update, zrzuty awarii, cache DirectX, cache przeglądarek (Chrome, Edge, Brave, Vivaldi, Opera, Firefox), Discord, Teams, Spotify, Steam; opcjonalnie historia i ciasteczka.
+- **Czyszczenie**: pliki tymczasowe, kosz, miniatury, cache Windows Update, zrzuty awarii, cache DirectX, cache przeglądarek (Chrome, Edge, Brave, Vivaldi, Opera, Firefox), Discord, Teams, Spotify, Steam; opcjonalnie historia Chromium oraz ciasteczka i formularze Firefox (zakładki i historia Firefox są zachowywane).
 - **Rejestr**: martwe wpisy odinstalowania, App Paths, współdzielone DLL, MUI Cache, autostart i foldery instalatora wskazujące na nieistniejące pliki. Przed naprawą automatyczna kopia `.reg` i przywracanie jednym kliknięciem.
 - **Programy**: lista, odinstalowanie (zwykłe/ciche), usunięcie uszkodzonego wpisu.
 - **Autostart**: rejestr, foldery Autostart i zaplanowane zadania – wyłącz/włącz/usuń.
@@ -27,3 +27,8 @@ Tag `vX.Y.Z` uruchamia workflow GitHub Actions, który buduje instalator i dodaj
 - Rejestr: tylko skanowane gałęzie (biała lista), zawsze z kopią zapasową.
 - Ustawienia prywatności zapamiętują oryginalne wartości i da się je cofnąć.
 - Dane programu: `%APPDATA%\CleanerPro`.
+
+### Bezpieczeństwo czyszczenia (od 1.2.5)
+
+- Czyszczenie plików działa tylko w zweryfikowanych lokalnych katalogach Windows. Niestandardowa zmienna TEMP nie jest używana; czyszczony jest standardowy AppData/Local/Temp. Ścieżki sieciowe, dowiązania, punkty przekierowania i pliki z wieloma dowiązaniami są pomijane.
+- Program weryfikuje tożsamość plików i katalogów przed usunięciem; nie usuwa całych drzew katalogów. Zamknij przeglądarki i aplikacje oraz zapisz i zsynchronizuj dokumenty przed czyszczeniem. Weryfikacja ścieżek ogranicza ryzyko, ale nie jest atomową blokadą przed innym aktywnie zmieniającym pliki procesem.
