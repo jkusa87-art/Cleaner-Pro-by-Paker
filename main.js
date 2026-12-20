@@ -6,6 +6,7 @@ const fs = require('fs');
 
 const cleaner = require('./src/lib/cleaner');
 const assistant = require('./src/lib/assistant');
+const connectObservation = require('./src/lib/connect-observation');
 const registry = require('./src/lib/registry');
 const startup = require('./src/lib/startup');
 const uninstall = require('./src/lib/uninstall');
@@ -92,7 +93,12 @@ const handlers = {
   'assistant:scan': async (arg) => {
     if (arg !== undefined || cleaning || assistantScanning) throw Error('Asystent jest niedostępny.');
     assistantScanning = true;
-    try { return await assistant.inspect(cleaner.scan); }
+    try {
+      const result = await assistant.inspect(cleaner.scan);
+      const disk = await connectObservation.inspectSystemVolume(cleaner.verifiedRoots, p=>fs.promises.statfs(p));
+      // Candidate stays in the trusted main process. No handoff is sent or retained.
+      return {...result,connectStatus:disk.status};
+    }
     finally { assistantScanning = false; }
   },
   'clean:run': async (ids) => {

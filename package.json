@@ -8,7 +8,7 @@
   "license": "GPL-3.0",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/logic.test.js test/cleanup-safety.test.js test/assistant.test.js",
+    "test": "node --test test/logic.test.js test/cleanup-safety.test.js test/assistant.test.js test/connect-observation.test.js",
     "dist": "electron-builder --win dir --publish never"
   },
   "devDependencies": {

@@ -329,6 +329,12 @@ async function renderAssistant() {
     catch { out.replaceChildren(h('p',{class:'empty'},'Nie udało się przeprowadzić analizy.')); return; }
     out.replaceChildren(h('p',{class:'sub'},'Wyniki są szacunkowe i mogą pomijać niedostępne pliki. Zero nie oznacza pełnej weryfikacji.'),
       h('p',{class:'sub'},'To nie jest skan antywirusowy. Asystent nie zmienia ustawień ani zaznaczeń czyszczenia.'));
+    const connectMessage = {
+      'low-space':"Paker Connect: wykryto mało wolnego miejsca na dysku Windows. Obserwacja może pomóc System Repair, ale nic nie wysłano.",
+      'no-low-space-signal':"Paker Connect: nie wykryto sygnału małej ilości miejsca. To nie jest pełna diagnoza.",
+      'unavailable':"Paker Connect: nie można zweryfikować wolnego miejsca na dysku Windows."
+    };
+    out.append(h('p',{class:'sub'},T(connectMessage[result.connectStatus] || connectMessage.unavailable)));
     if(result.missing) out.append(h('p',{class:'sub'},'Nie wszystkie kategorie zwróciły wyniki.'));
     for(const risk of ['preserve','review','cache']) {
       const card=h('div',{class:'list'});
