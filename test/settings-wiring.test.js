@@ -10,7 +10,7 @@ test('SDK scripts load before existing settings gear, CSS is local',()=>{
  assert.ok(read('paker-theme.js').includes('profileCleanup(); profileCleanup = null'));
 });
 test('all profile UI locale rows are complete',()=>{
- const src=read('settings-profile-ui.js');
+ const src=read('settings-profile-ui.js').replace(/\r\n/g,'\n');
  const m=src.match(/const labels=([\s\S]+?);\n  function mount/);
  assert.ok(m);const labels=JSON.parse(m[1]);
  assert.equal(Object.keys(labels).length,14);
