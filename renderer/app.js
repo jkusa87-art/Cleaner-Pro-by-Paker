@@ -54,10 +54,13 @@ function buildNav() {
   const nav = $('#nav');
   for (const p of PAGES) nav.append(h('button', { 'data-id': p.id, onclick: () => go(p.id) }, h('span', {}, p.icon), p.label));
 }
+let assistantVoiceCleanup=null, viewSerial=0;
 async function go(id) {
+  const serial=++viewSerial;
+  assistantVoiceCleanup?.(); assistantVoiceCleanup=null;
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
   const v = $('#view'); v.replaceChildren(h('p', { class: 'sub' }, h('span', { class: 'spin' }), 'Ładowanie…'));
-  try { const el = await RENDER[id](); v.replaceChildren(el); } catch (e) { v.replaceChildren(h('div', { class: 'empty' }, 'Błąd: ' + e.message)); }
+  try { const el = await RENDER[id](); if(serial===viewSerial)v.replaceChildren(el); } catch (e) { if(serial===viewSerial)v.replaceChildren(h('div', { class: 'empty' }, 'Błąd: ' + e.message)); }
 }
 const head = (t, s) => [h('h1', {}, t), h('p', { class: 'sub' }, s)];
 
@@ -316,6 +319,24 @@ async function renderDebloat() {
 async function renderAssistant() {
   const box=h('div',{},...head('Asystent Paker','Lokalny doradca tekstowy. Analiza według reguł, bez usuwania plików.'));
   const out=h('div',{'aria-live':'polite'});
+  const voiceStatus=h('span',{role:'status',class:'sub'});
+  const spoken=h('input',{type:'checkbox',id:'pa-spoken'});
+  const read=h('button',{type:'button',class:'btn'},'Odczytaj instrukcję');
+  const stop=h('button',{type:'button',class:'btn'},'Zatrzymaj głos');
+  let voice;
+  try { voice=window.PakerCleanerVoice?.create({
+    speechFactory:window.PakerAssistantSpeech.create,
+    locale:window.PakerI18n.lang,translate:T,visible:()=>box.isConnected&&!document.hidden&&document.hasFocus(),
+    onState:s=>{voiceStatus.textContent=T(({checking:'Sprawdzam dostępność głosu…',speaking:'Mówię…',unavailable:'Brak lokalnego głosu. Użyj tekstu.',error:'Nie udało się użyć głosu.'})[s]||'');}
+  }); } catch { /* Text remains usable if the optional adapter is absent. */ }
+  const halt=()=>voice?.stop();
+  window.addEventListener('blur',halt); window.addEventListener('pagehide',halt);
+  document.addEventListener('visibilitychange',halt);
+  assistantVoiceCleanup=()=>{voice?.dispose();window.removeEventListener('blur',halt);window.removeEventListener('pagehide',halt);document.removeEventListener('visibilitychange',halt);};
+  read.addEventListener('click',()=>voice?.readGuidance()); stop.addEventListener('click',halt);
+  spoken.addEventListener('change',()=>voice?.setEnabled(spoken.checked));
+  const voiceRow=h('div',{class:'row'},read,stop,h('label',{class:'row'},spoken,'Odpowiedzi głosowe'),voiceStatus);
+  if(!voice)voiceRow.replaceChildren(h('span',{class:'sub'},T('Brak lokalnego głosu. Użyj tekstu.')));
   const advice={
     preserve:'Zachowaj domyślnie. Mogą to być dane osobiste, diagnostyczne lub niezapisana praca.',
     review:'Sprawdź ręcznie. Czyszczenie może wpłynąć na działanie systemu lub aplikacji.',
@@ -326,7 +347,7 @@ async function renderAssistant() {
     out.replaceChildren(h('p',{class:'sub'},'Analizuję…'));
     let result;
     try { result=await call('assistant:scan'); }
-    catch { out.replaceChildren(h('p',{class:'empty'},'Nie udało się przeprowadzić analizy.')); return; }
+    catch { out.replaceChildren(h('p',{class:'empty'},'Nie udało się przeprowadzić analizy.')); voice?.readResult('failed'); return; }
     out.replaceChildren(h('p',{class:'sub'},'Wyniki są szacunkowe i mogą pomijać niedostępne pliki. Zero nie oznacza pełnej weryfikacji.'),
       h('p',{class:'sub'},'To nie jest skan antywirusowy. Asystent nie zmienia ustawień ani zaznaczeń czyszczenia.'));
     const connectMessage = {
@@ -335,6 +356,7 @@ async function renderAssistant() {
       'unavailable':"Paker Connect: nie można zweryfikować wolnego miejsca na dysku Windows."
     };
     out.append(h('p',{class:'sub'},T(connectMessage[result.connectStatus] || connectMessage.unavailable)));
+    voice?.readResult(Object.hasOwn(connectMessage,result.connectStatus)?result.connectStatus:'unavailable');
     if(result.missing) out.append(h('p',{class:'sub'},'Nie wszystkie kategorie zwróciły wyniki.'));
     for(const risk of ['preserve','review','cache']) {
       const card=h('div',{class:'list'});
@@ -348,7 +370,7 @@ async function renderAssistant() {
     }
     out.append(h('p',{class:'sub'},'Przed czyszczeniem sprawdź zaznaczone kategorie i wykonaj kopię ważnych danych.'));
   },'Analizuję…');
-  box.append(h('div',{class:'row'},scan),out);
+  box.append(h('div',{class:'row'},scan),voiceRow,out);
   return box;
 }
 
