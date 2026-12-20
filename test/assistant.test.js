@@ -42,5 +42,5 @@ test('new assistant translation matrix includes every supported locale',()=>{
  const text=fs.readFileSync(path.join(__dirname,'../renderer/i18n.js'),'utf8').replace(/\r\n/g,'\n');
  const match=text.match(/  RAW \+= ("[^\n]*");\n  var KEY/);
  assert.ok(match);const rows=JSON.parse(match[1]).trim().split('\n').map(l=>l.split('|'));
- assert.equal(rows.length,15);for(const row of rows){assert.equal(row.length,14);assert.ok(row.every(v=>v.trim()));}
+ assert.equal(rows.length,18);for(const row of rows){assert.equal(row.length,14);assert.ok(row.every(v=>v.trim()));}
 });
