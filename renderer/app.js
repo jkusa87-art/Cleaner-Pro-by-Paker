@@ -40,6 +40,7 @@ const S = { cats: [], scan: {}, regIssues: null, info: null };
 
 const PAGES = [
   { id: 'home', icon: '◉', label: 'Stan systemu' },
+  { id: 'assistant', icon: '✦', label: 'Asystent Paker' },
   { id: 'clean', icon: '🧹', label: 'Czyszczenie' },
   { id: 'registry', icon: '🗂', label: 'Rejestr' },
   { id: 'programs', icon: '📦', label: 'Programy' },
@@ -311,7 +312,41 @@ async function renderDebloat() {
   return box;
 }
 
-const RENDER = { home: renderHome, clean: renderClean, registry: renderRegistry, programs: renderPrograms, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
+// ---------- ASYSTENT (tylko odczyt) ----------
+async function renderAssistant() {
+  const box=h('div',{},...head('Asystent Paker','Lokalny doradca tekstowy. Analiza według reguł, bez usuwania plików.'));
+  const out=h('div',{'aria-live':'polite'});
+  const advice={
+    preserve:'Zachowaj domyślnie. Mogą to być dane osobiste, diagnostyczne lub niezapisana praca.',
+    review:'Sprawdź ręcznie. Czyszczenie może wpłynąć na działanie systemu lub aplikacji.',
+    cache:'Pamięć podręczna. Rozważ czyszczenie po zamknięciu aplikacji.'
+  };
+  const names={preserve:'Zachowaj',review:'Sprawdź ręcznie',cache:'Pamięć podręczna'};
+  const scan=button('Analizuj dla asystenta','pri',async()=>{
+    out.replaceChildren(h('p',{class:'sub'},'Analizuję…'));
+    let result;
+    try { result=await call('assistant:scan'); }
+    catch { out.replaceChildren(h('p',{class:'empty'},'Nie udało się przeprowadzić analizy.')); return; }
+    out.replaceChildren(h('p',{class:'sub'},'Wyniki są szacunkowe i mogą pomijać niedostępne pliki. Zero nie oznacza pełnej weryfikacji.'),
+      h('p',{class:'sub'},'To nie jest skan antywirusowy. Asystent nie zmienia ustawień ani zaznaczeń czyszczenia.'));
+    if(result.missing) out.append(h('p',{class:'sub'},'Nie wszystkie kategorie zwróciły wyniki.'));
+    for(const risk of ['preserve','review','cache']) {
+      const card=h('div',{class:'list'});
+      for(const row of result.rows.filter(x=>x.risk===risk)) {
+        const c=S.cats.find(x=>x.id===row.id);
+        if(!c) continue;
+        card.append(h('div',{class:'item'},h('div',{class:'t'},h('b',{},c.name),h('small',{},advice[risk])),
+          h('span',{class:'size'},row.state==='observed'?fmt(row.bytes)+' · '+row.count:T('Brak danych'))));
+      }
+      out.append(h('div',{class:'grp'},names[risk]),card);
+    }
+    out.append(h('p',{class:'sub'},'Przed czyszczeniem sprawdź zaznaczone kategorie i wykonaj kopię ważnych danych.'));
+  },'Analizuję…');
+  box.append(h('div',{class:'row'},scan),out);
+  return box;
+}
+
+const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
 
 (async function init() {
   buildNav();

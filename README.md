@@ -32,3 +32,8 @@ Tag `vX.Y.Z` uruchamia workflow GitHub Actions, który buduje instalator i dodaj
 
 - Czyszczenie plików działa tylko w zweryfikowanych lokalnych katalogach Windows. Niestandardowa zmienna TEMP nie jest używana; czyszczony jest standardowy AppData/Local/Temp. Ścieżki sieciowe, dowiązania, punkty przekierowania i pliki z wieloma dowiązaniami są pomijane.
 - Program weryfikuje tożsamość plików i katalogów przed usunięciem; nie usuwa całych drzew katalogów. Zamknij przeglądarki i aplikacje oraz zapisz i zsynchronizuj dokumenty przed czyszczeniem. Weryfikacja ścieżek ogranicza ryzyko, ale nie jest atomową blokadą przed innym aktywnie zmieniającym pliki procesem.
+
+## Pilotaż Asystenta Paker (gałąź testowa)
+- Lokalny doradca tekstowy w 14 językach, zgodny z aktualnym motywem. Skanuje 21 stałych kategorii istniejącym skanerem odczytowym; DNS nie ma mierzalnego rozmiaru. Wyniki porządkuje według reguł: zachowaj, sprawdź ręcznie, pamięć podręczna. Brak danych i zero obserwacji nie są potwierdzeniem bezpieczeństwa.
+- Nie wykonuje czyszczenia, nie zmienia zaznaczeń, nie wywołuje rejestru, deinstalatora, autostartu ani sieci. Nie udaje antywirusa, nie wysyła nazw ani ścieżek plików. Zachowuje oddzielne potwierdzenie istniejącego mechanizmu czyszczenia. Nie zmieniono wersji ani instalatora.
+- Nie jest jeszcze modelem AI, nie ma mowy ani transportu między aplikacjami. Przyszłe przekazanie obserwacji do Security/System Repair dopiero po wiarygodnym wykryciu właściwych sygnałów i zgodzie; sam rozmiar cache nie jest dowodem infekcji ani awarii.
