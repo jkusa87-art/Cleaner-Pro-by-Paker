@@ -5,6 +5,8 @@ const os = require('os');
 const fs = require('fs');
 
 const cleaner = require('./src/lib/cleaner');
+const assistant = require('./src/lib/assistant');
+const connectObservation = require('./src/lib/connect-observation');
 const registry = require('./src/lib/registry');
 const startup = require('./src/lib/startup');
 const uninstall = require('./src/lib/uninstall');
@@ -80,7 +82,7 @@ async function programExtras(items) {
   return out;
 }
 
-let cleaning = false;
+let cleaning = false, assistantScanning = false;
 const handlers = {
   'prog:present': async (keys) => uninstall.present(keys),
   'startup:icons': async (items) => startupIcons(items),
@@ -88,9 +90,20 @@ const handlers = {
   'sys:info': sysInfo,
   'clean:categories': async () => cleaner.publicCategories(),
   'clean:scan': async (ids) => cleaner.scan(ids),
+  'assistant:scan': async (arg) => {
+    if (arg !== undefined || cleaning || assistantScanning) throw Error('Asystent jest niedostępny.');
+    assistantScanning = true;
+    try {
+      const result = await assistant.inspect(cleaner.scan);
+      const disk = await connectObservation.inspectSystemVolume(cleaner.verifiedRoots, p=>fs.promises.statfs(p));
+      // Candidate stays in the trusted main process. No handoff is sent or retained.
+      return {...result,connectStatus:disk.status};
+    }
+    finally { assistantScanning = false; }
+  },
   'clean:run': async (ids) => {
     const categories = cleaner.selectedCategories(ids);
-    if (!categories.length || cleaning) return [];
+    if (!categories.length || cleaning || assistantScanning) return [];
     cleaning = true;
     try {
       const details = categories.map(c => '• ' + c.name).join('\n');
@@ -135,7 +148,9 @@ const handlers = {
 };
 
 for (const [ch, fn] of Object.entries(handlers)) {
-  ipcMain.handle(ch, async (_e, arg) => {
+  ipcMain.handle(ch, async (e, arg) => {
+    if (ch === 'assistant:scan' && (!win || e.sender !== win.webContents || !e.senderFrame || e.senderFrame.processId !== win.webContents.mainFrame.processId || e.senderFrame.routingId !== win.webContents.mainFrame.routingId))
+      return { ok:false, error:'Asystent jest niedostępny.' };
     try { return { ok: true, data: await fn(arg) }; } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   });
 }
