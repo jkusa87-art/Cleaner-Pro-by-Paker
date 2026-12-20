@@ -46,3 +46,6 @@ Wspólny adapter `renderer/assistant-speech.js` z centralnego commitu 18cc9a44d1
 
 ### Paker SDK – profil wyglądu (pilot 0.1.0)
 W istniejącej zębatce ustawień pojawia się sekcja Profil wyglądu. Można wyświetlić i ręcznie skopiować profil JSON, wkleić go w innym programie obsługującym SDK, zobaczyć podgląd języka i motywu oraz świadomie zastosować i odświeżyć widok. Wszystkie 14 języków. Brak automatycznej synchronizacji, zgód, mikrofonu, danych prywatnych lub dostępu do plików. Dotychczasowe klucze paker-lang i paker-theme pozostają źródłem prawdy. Import nie zapisuje danych przed akceptacją, w przypadku częściowego zapisu próbuje przywrócić poprzedni stan. Kod z centralnego commitu cc1ac39b8bf82c98b158e7f50b7a90935b931cbd. Nie zmieniono wersji, instalatora ani aktualizacji. Test całej aplikacji Electron na urządzeniu przed wydaniem.
+
+### 1.2.6 – przygotowanie wydania SDK
+Profil wyglądu jest zapisywany bez automatycznego odświeżenia dzięki wspólnemu adapterowi Deferred Profile Host, aby nie przerywać skanowania lub czyszczenia. Język i motyw zastosują się po ponownym otwarciu programu. Nie zmieniono mechanizmu usuwania danych ani uprawnień instalatora w tym etapie. Testy automatyczne i budowa instalatora w CI; rzeczywisty odbiór TTS i aplikacji na fizycznym Windows nie został przeprowadzony.

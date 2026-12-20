@@ -251,16 +251,15 @@
     });
     box.appendChild(g);
     // Optional shared settings profile; old appearance controls still work without it.
-    if (window.PakerProfileUI && window.PakerSettings) {
+    if (window.PakerProfileUI && window.PakerSettings && window.PakerDeferredProfile) {
       try {
         var storage = null; try { storage = window.localStorage; } catch (e) { /* unavailable */ }
-        profileCleanup = window.PakerProfileUI.mount({
-          container: box, locale: c, storage: storage,
+        profileCleanup = window.PakerDeferredProfile.mount({
+          container: box, locale: c, storage: storage, ui: window.PakerProfileUI, doc: document,
           format: function (a) {
             var language = a.language === 'system' ? SYSNAME[c] : NAMES[a.language];
             return language + ' / ' + L[c][ORDER.indexOf(a.theme)];
-          },
-          onApplied: function () { closeSettings(); location.reload(); }
+          }
         });
       } catch (e) { /* Existing settings remain available. */ }
     }

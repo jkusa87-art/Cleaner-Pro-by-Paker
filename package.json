@@ -1,14 +1,14 @@
 {
   "name": "cleaner-pro-by-paker",
   "productName": "Cleaner Pro by Paker",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "description": "Czyści i przyspiesza Windows: śmieci, rejestr, autostart, programy, dodatki przeglądarek, reklamy, powiadomienia.",
   "main": "main.js",
   "author": "Paker",
   "license": "GPL-3.0",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/logic.test.js test/cleanup-safety.test.js test/assistant.test.js test/connect-observation.test.js test/assistant-speech.test.js test/assistant-voice.test.js test/settings-sdk.test.js test/settings-wiring.test.js",
+    "test": "node --test test/logic.test.js test/cleanup-safety.test.js test/assistant.test.js test/connect-observation.test.js test/assistant-speech.test.js test/assistant-voice.test.js test/settings-sdk.test.js test/settings-wiring.test.js test/deferred-profile-host.test.js",
     "dist": "electron-builder --win dir --publish never"
   },
   "devDependencies": {
