@@ -7,7 +7,7 @@ test('SDK scripts load before existing settings gear, CSS is local',()=>{
  assert.ok(index.indexOf(names[0])<index.indexOf(names[1])&&index.indexOf(names[1])<index.indexOf(names[2])&&index.indexOf(names[2])<index.indexOf(names[3]));
  assert.match(index,/href="settings-profile\.css"/);
  assert.ok(read('paker-theme.js').includes('profileCleanup = window.PakerDeferredProfile.mount'));
- assert.ok(read('paker-theme.js').includes('profileCleanup(); profileCleanup = null'));
+ assert.ok(read('paker-theme.js').includes('profileCleanup = null; pc()'));
 });
 test('all profile UI locale rows are complete',()=>{
  const src=read('settings-profile-ui.js').replace(/\r\n/g,'\n');
