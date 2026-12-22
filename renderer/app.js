@@ -237,22 +237,40 @@ async function renderPrograms() {
 }
 
 // ---------- AUTOSTART ----------
+const START_TABS = [
+  { id: 'apps', label: 'Programy', desc: 'Programy uruchamiane razem z Windows. Im mniej, tym szybszy start komputera.' },
+  { id: 'tasks', label: 'Zaplanowane zadania', desc: 'Zadania, które programy uruchamiają same o określonej porze, na przykład żeby szukać aktualizacji.' },
+  { id: 'services', label: 'Usługi', desc: 'Części programów działające w tle, także bez otwartego okna. Wyłączenie zadziała po restarcie komputera.' },
+  { id: 'context', label: 'Menu kontekstowe', desc: 'Pozycje, które programy dodały do menu pod prawym przyciskiem myszy. Zmianę widać po ponownym zalogowaniu.' },
+];
+let startTab = 'apps';
 async function renderStartup() {
-  const box = h('div', {}, ...head('Autostart', 'Programy uruchamiane razem z Windows. Wyłączenie jest odwracalne, usunięcie nie.'));
-  const items = await call('startup:list'); const list = h('div', { class: 'list' });
-  if (!items.length) list.append(h('div', { class: 'empty' }, 'Brak elementów.'));
-  for (const g of Object.entries(grouped(items, 'sourceLabel'))) {
-    list.append(h('div', { class: 'item', style: 'background:var(--panel2)' }, h('b', {}, g[0])));
-    for (const it of g[1]) list.append(h('div', { class: 'item' }, swtch(it.enabled, async (i) => { try { const ok = await call('startup:toggle', { id: it.id, enabled: i.checked }); if (!ok) throw new Error('Nie udało się (wymagane uprawnienia administratora?)'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
-      h('span', { class: 'pico ph', 'data-sid': it.id }, (it.name[0] || '?').toUpperCase()),
-      h('div', { class: 't' }, h('b', {}, it.name), h('small', {}, it.command)),
-      it.source === 'uwp' ? null : button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…')));
+  const box = h('div', {}, ...head('Autostart', 'Wyłączenie można zawsze cofnąć tym samym przełącznikiem. Elementów Windows tu nie ma, żeby nie wyłączyć niczego ważnego.'));
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }), info = h('p', { class: 'sub' }), body = h('div', {}), lists = {}, heads = {};
+  const load = (id) => (lists[id] = lists[id] || (id === 'apps' ? call('startup:list').then((l) => l.filter((i) => i.source !== 'task')) : call('startup:part', id)));
+  const row = (it) => {
+    const who = h('span', { class: 'who', 'data-who': it.id }, it.publisher || '');
+    return h('div', { class: 'item' }, h('span', { class: 'pico ph', 'data-sid': it.id }, (it.name[0] || '?').toUpperCase()),
+      h('div', { class: 't' }, h('b', {}, it.name + ' ', it.note === 'manual' ? h('span', { class: 'tag' }, 'na żądanie') : null, ' ', it.running ? h('span', { class: 'tag' }, 'działa') : null), who, h('small', { title: it.command }, it.command)),
+      swtch(it.enabled, async (i) => {
+        i.disabled = true;
+        try { if (!(await call('startup:toggle', { id: it.id, enabled: i.checked }))) throw new Error('Nie udało się (wymagane uprawnienia administratora?)'); it.enabled = i.checked; } catch (e) { i.checked = !i.checked; toast(e.message, true); } finally { i.disabled = false; }
+      }),
+      ['uwp', 'svc', 'ctx'].includes(it.source) ? null : button('Usuń', 'sm danger', async () => { if (!(await confirmBox('Trwale usunąć „' + it.name + '” z autostartu?'))) return; const ok = await call('startup:remove', it.id); toast(ok ? 'Usunięto.' : 'Nie udało się.', !ok); if (ok) go('startup'); }, '…'));
+  };
+  async function open(id) {
+    startTab = id; for (const t of START_TABS) { heads[t.id].classList.toggle('on', t.id === id); heads[t.id].setAttribute('aria-selected', String(t.id === id)); }
+    info.textContent = START_TABS.find((t) => t.id === id).desc; body.replaceChildren(h('div', { class: 'empty' }, h('span', { class: 'spin' }), 'Wczytuję…'));
+    let items; try { items = await load(id); } catch (e) { delete lists[id]; if (startTab === id) body.replaceChildren(h('div', { class: 'empty' }, 'Błąd: ' + e.message)); return; }
+    if (startTab !== id) return;
+    const list = h('div', { class: 'list startlist' }, items.length ? items.map(row) : h('div', { class: 'empty' }, 'Brak elementów.')); body.replaceChildren(list);
+    // ikony i wydawcy dochodzą po chwili – lista jest od razu użyteczna
+    const ask = items.map((i) => ({ id: i.id, command: i.command }));
+    call('startup:icons', ask).then((map) => { for (const el of list.querySelectorAll('[data-sid]')) { const src = (map || {})[el.getAttribute('data-sid')]; if (src) el.replaceWith(h('img', { class: 'pico', src, alt: '' })); } }).catch(() => {});
+    if (id === 'apps') call('startup:publishers', ask).then((map) => { for (const el of list.querySelectorAll('[data-who]')) el.textContent = (map || {})[el.getAttribute('data-who')] || ''; }).catch(() => {});
   }
-  box.append(list);
-  // ikony dochodzą po chwili – lista jest od razu użyteczna
-  call('startup:icons', items.map((i) => ({ id: i.id, command: i.command }))).then((map) => {
-    for (const el of list.querySelectorAll('[data-sid]')) { const src = (map || {})[el.getAttribute('data-sid')]; if (src) el.replaceWith(h('img', { class: 'pico', src, alt: '' })); }
-  }).catch(() => {});
+  for (const t of START_TABS) { const n = h('span', { class: 'cnt' }); heads[t.id] = h('button', { type: 'button', role: 'tab', onclick: () => open(t.id) }, h('span', {}, t.label), n); tabs.append(heads[t.id]); load(t.id).then((l) => { n.textContent = l.length; }).catch(() => {}); }
+  box.append(tabs, info, body); open(startTab);
   return box;
 }
 

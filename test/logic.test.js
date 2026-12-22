@@ -169,3 +169,29 @@ test('usage.exeFromCommand: plik z polecenia autostartu', () => {
   assert.strictEqual(usage.exeFromCommand('Claude', env), null);
   assert.strictEqual(usage.exeFromCommand('', env), null);
 });
+
+test('autostart: usługi i menu kontekstowe – tylko dozwolone identyfikatory', () => {
+  assert.equal(startup.parseId('svc||Brave.Update_1').name, 'Brave.Update_1');
+  for (const bad of ['svc||a\\b', "svc||a'; Stop-Computer", 'svc||a/b']) assert.throws(() => startup.parseId(bad), bad);
+  const verb = 'HKLM\\Software\\Classes\\*\\shell\\Paker';
+  assert.equal(startup.parseId('ctx|verb|' + verb).name, verb);
+  assert.equal(startup.parseId('ctx|ext|{0AFACED1-E828-11D1-9187-B532F1E9575D}').extra, 'ext');
+  for (const bad of ['ctx|verb|HKLM\\Software\\Microsoft\\Windows', 'ctx|verb|HKLM\\Software\\Classes\\*\\shell\\a\\command', 'ctx|verb|HKLM\\Software\\Classes\\exefile\\shell\\open', 'ctx|ext|*', 'ctx|inne|x']) assert.throws(() => startup.parseId(bad), bad);
+});
+test('autostart: nieznana lista jest odrzucana', async () => { await assert.rejects(startup.part('constructor')); await assert.rejects(startup.part('x')); });
+if (process.platform === 'win32') test('Windows: usługi, zadania i menu – odczyt, wyłączenie i przywrócenie', async () => {
+  const { run } = require('../src/lib/exec'), exe = process.execPath, svc = 'PakerTestSvc', verb = 'HKCU\\Software\\Classes\\*\\shell\\PakerTest';
+  const find = async (p, id) => (await startup.part(p)).find((i) => i.id === id);
+  await run('sc.exe', ['create', svc, 'binPath=', '"' + exe + '"', 'start=', 'auto']); await run('schtasks.exe', ['/create', '/tn', 'PakerTestTask', '/tr', '"' + exe + '" -v', '/sc', 'daily', '/f']);
+  await run('reg.exe', ['add', verb + '\\command', '/ve', '/d', '"' + exe + '" "%1"', '/f']);
+  try {
+    for (const [p, id] of [['services', 'svc||' + svc], ['tasks', 'task|\\|PakerTestTask'], ['context', 'ctx|verb|' + verb]]) {
+      const a = await find(p, id); assert.ok(a, 'jest na liście: ' + id); assert.equal(a.enabled, true); assert.match(a.publisher, /Node/);
+      assert.equal(await startup.setEnabled(id, false), true, id); assert.equal((await find(p, id)).enabled, false, id);
+      assert.equal(await startup.setEnabled(id, true), true, id); assert.equal((await find(p, id)).enabled, true, id);
+    }
+    assert.match((await run('sc.exe', ['qc', svc])).stdout, /AUTO_START/, 'wraca poprzedni tryb usługi');
+    const s = await startup.part('services'); assert.ok(!s.some((i) => /^Microsoft/.test(i.publisher)) && !s.some((i) => /\|(Dnscache|WinDefend|EventLog)$/i.test(i.id)), 'bez usług Windows');
+    const c = await startup.part('context'); assert.ok(!c.some((i) => /^Microsoft/.test(i.publisher)));
+  } finally { await run('sc.exe', ['delete', svc]); await run('schtasks.exe', ['/delete', '/tn', 'PakerTestTask', '/f']); await run('reg.exe', ['delete', verb, '/f']); }
+});

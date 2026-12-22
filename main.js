@@ -123,6 +123,11 @@ const handlers = {
   'reg:backups': async () => registry.listBackups(),
   'reg:restore': async (id) => registry.restoreBackup(id),
   'startup:list': async () => startup.list(),
+  'startup:part': async (name) => startup.part(name),
+  'startup:publishers': async (items) => {
+    const file = new Map((items || []).slice(0, 300).map((i) => [i.id, usage.exeFromCommand(i.command)]).filter((x) => x[1]));
+    const who = await startup.publishers([...file.values()]); return Object.fromEntries([...file].filter(([, f]) => who[f]).map(([id, f]) => [id, who[f]]));
+  },
   'startup:toggle': async ({ id, enabled }) => startup.setEnabled(id, !!enabled),
   'startup:remove': async (id) => startup.remove(id),
   'prog:list': async () => uninstall.listPrograms(),

@@ -2,7 +2,7 @@
 const fsp = require('fs').promises;
 const path = require('path');
 const { ps, psJson, q } = require('./exec');
-const { regSet, regDeleteValue } = require('./reg');
+const { regGet, regSet, regDeleteValue } = require('./reg');
 const { ROAMING, PROGRAM_DATA } = require('./paths');
 
 const EXP = 'Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved';
@@ -15,6 +15,8 @@ const SOURCES = {
   'folder-common': { label: 'Folder Autostart (wszyscy)', appr: 'HKLM\\' + EXP + '\\StartupFolder' },
   uwp: { label: 'Aplikacje ze Sklepu' },
   task: { label: 'Zaplanowane zadanie (logowanie/start)' },
+  svc: { label: 'Usługi' },
+  ctx: { label: 'Menu kontekstowe' },
 };
 
 // Aplikacje spakowane (Sklep): Menedżer zadań czyta je z AppModel\SystemAppData\<pakiet>\<zadanie>, wartość State (2 = włączone, 1 = wyłączone).
@@ -74,11 +76,95 @@ async function list() {
   }));
 }
 
+// ───────── zadania, usługi i menu kontekstowe ─────────
+// Pokazujemy tylko elementy innych firm: wyłączenie części Windows potrafi zepsuć system.
+const COMPANY_PS = String.raw`
+$cc=@{}
+function ExeOf($c){
+  $s=[Environment]::ExpandEnvironmentVariables([string]$c).Trim()
+  if($s -match '^"([^"]+)"'){ $s=$matches[1] } elseif($s -match '^(.+?\.(exe|dll|sys|bat|cmd|vbs))(\s|,|$)'){ $s=$matches[1] }
+  $s=$s -replace '^\\\?\?\\',''
+  if($s -and -not [IO.Path]::IsPathRooted($s)){ $g=Get-Command $s -CommandType Application | Select-Object -First 1; if($g){ $s=$g.Source } }
+  $s
+}
+function Company($f){
+  if(-not $f){ return '' }
+  if(-not $cc.ContainsKey($f)){ $v=''; try{ $v=[string](Get-Item -LiteralPath $f).VersionInfo.CompanyName }catch{}; $cc[$f]=$v.Trim() }
+  $cc[$f]
+}
+function Own($f,$co){ ($co -match '^Microsoft') -or ((-not $co) -and $f -and $f.StartsWith($env:windir,[StringComparison]::OrdinalIgnoreCase)) }
+$out=New-Object System.Collections.ArrayList
+`;
+const TASKS_PS = COMPANY_PS + String.raw`
+Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | ForEach-Object {
+  $a=$_.Actions | Select-Object -First 1
+  $f=if($a.Execute){ ExeOf $a.Execute } else { '' }
+  [void]$out.Add([pscustomobject]@{source='task';name=$_.TaskName;extra=$_.TaskPath;command=((([string]$a.Execute)+' '+([string]$a.Arguments)).Trim());enabled=($_.State -ne 'Disabled');publisher=(Company $f)})
+}
+$out
+`;
+const SERVICES_PS = COMPANY_PS + String.raw`
+Get-CimInstance Win32_Service | ForEach-Object {
+  $f=ExeOf $_.PathName; $co=Company $f
+  if(-not (Own $f $co) -and $f){ [void]$out.Add([pscustomobject]@{source='svc';name=$_.Name;display=$_.DisplayName;extra='';command=$_.PathName;enabled=($_.StartMode -ne 'Disabled');mode=$_.StartMode;running=($_.State -eq 'Running');publisher=$co}) }
+}
+$out
+`;
+const CTX_ROOTS = ['*', 'AllFileSystemObjects', 'Directory', 'Directory\\Background', 'Folder', 'Drive'];
+const CTX_VERB = /^(HKLM|HKCU)\\Software\\Classes\\(\*|AllFileSystemObjects|Directory|Directory\\Background|Folder|Drive)\\shell\\[^\\|"%]{1,200}$/;
+const CLSID = /^\{[0-9A-F]{8}-(?:[0-9A-F]{4}-){3}[0-9A-F]{12}\}$/i;
+const BLOCKED = 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked';
+const SVC_KEEP = 'HKLM\\SOFTWARE\\PakerSoft\\Cleaner Pro\\Services'; // tryb uruchamiania sprzed wyłączenia
+const CONTEXT_PS = COMPANY_PS + '$roots=@(' + CTX_ROOTS.map((r) => q(r)).join(',') + ')' + String.raw`
+$bl=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked')
+$blocked=@(if($bl){ $bl.GetValueNames() })
+$seen=@{}
+foreach($hv in @(@('HKLM',[Microsoft.Win32.Registry]::LocalMachine),@('HKCU',[Microsoft.Win32.Registry]::CurrentUser))){
+  foreach($r in $roots){
+    $sh=$hv[1].OpenSubKey('Software\Classes\'+$r+'\shell')
+    if($sh){ foreach($n in $sh.GetSubKeyNames()){
+      $k=$sh.OpenSubKey($n); $c=$k.OpenSubKey('command'); $cmd=if($c){ [string]$c.GetValue('') } else { '' }
+      if(-not $cmd){ continue }
+      $f=ExeOf $cmd; $co=Company $f; if(Own $f $co){ continue }
+      $d=[string]$k.GetValue('MUIVerb'); if(-not $d -or $d[0] -eq '@'){ $d=[string]$k.GetValue('') }; if(-not $d -or $d[0] -eq '@'){ $d=$n }
+      [void]$out.Add([pscustomobject]@{source='ctx';extra='verb';name=($hv[0]+'\Software\Classes\'+$r+'\shell\'+$n);display=($d -replace '&','');command=$cmd;enabled=($k.GetValueNames() -notcontains 'LegacyDisable');publisher=$co})
+    } }
+    $ex=$hv[1].OpenSubKey('Software\Classes\'+$r+'\shellex\ContextMenuHandlers')
+    if($ex){ foreach($n in $ex.GetSubKeyNames()){
+      $id=[string]$ex.OpenSubKey($n).GetValue(''); if($id -notmatch '^\{'){ $id=$n }
+      if($id -notmatch '^\{[0-9A-Fa-f-]{36}\}$' -or $seen[$id]){ continue }; $seen[$id]=1
+      $ck=[Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey('CLSID\'+$id); $in=[Microsoft.Win32.Registry]::ClassesRoot.OpenSubKey('CLSID\'+$id+'\InprocServer32')
+      $dll=if($in){ ExeOf ([string]$in.GetValue('')) } else { '' }; $co=Company $dll
+      if(-not $dll -or (Own $dll $co)){ continue }
+      $d=if($n -match '^\{'){ [string]$ck.GetValue('') } else { $n }; if(-not $d){ $d=[IO.Path]::GetFileNameWithoutExtension($dll) }
+      [void]$out.Add([pscustomobject]@{source='ctx';extra='ext';name=$id;display=$d;command=$dll;enabled=($blocked -notcontains $id);publisher=$co})
+    } }
+  }
+}
+$out
+`;
+const PARTS = { tasks: () => TASKS_PS, services: () => SERVICES_PS, context: () => CONTEXT_PS };
+async function part(name) {
+  if (!Object.hasOwn(PARTS, name)) throw new Error('Nieprawidłowa lista');
+  return (await psJson(PARTS[name]())).filter((i) => i && SOURCES[i.source] && i.name).map((i) => ({
+    id: i.source + '|' + (i.extra || '') + '|' + i.name, source: i.source, name: i.display || i.name, command: i.command || '', enabled: !!i.enabled,
+    publisher: i.publisher || '', note: i.source === 'svc' ? (i.mode === 'Manual' ? 'manual' : '') : '', detail: i.display && i.source === 'svc' ? i.name : '', running: !!i.running,
+  })).sort((a, b) => a.name.localeCompare(b.name));
+}
+/* wydawcy plików z autostartu: ścieżka -> nazwa firmy */
+async function publishers(files) {
+  const l = [...new Set(files || [])].filter((f) => typeof f === 'string' && path.win32.isAbsolute(f)).slice(0, 300); if (!l.length) return {};
+  const raw = await psJson(COMPANY_PS + 'foreach($f in @(' + l.map(q).join(',') + ")){ [pscustomobject]@{f=$f;c=(Company $f)} }"), out = {};
+  for (const r of raw) if (r && r.f && r.c) out[r.f] = r.c; return out;
+}
+
 function parseId(id) {
   const [source, extra, ...rest] = String(id).split('|');
   const name = rest.join('|');
   if (!SOURCES[source] || !name) throw new Error('Nieprawidłowy element autostartu');
   if (source === 'uwp' && !(UWP_ID.test(extra) && UWP_ID.test(name))) throw new Error('Nieprawidłowy element autostartu');
+  if (source === 'svc' && !/^[^\\/|"'\x00-\x1f]{1,256}$/.test(name)) throw new Error('Nieprawidłowy element autostartu');
+  if (source === 'ctx' && !(extra === 'verb' ? CTX_VERB.test(name) : extra === 'ext' && CLSID.test(name))) throw new Error('Nieprawidłowy element autostartu');
   return { source, extra, name };
 }
 
@@ -92,11 +178,27 @@ async function setEnabled(id, enabled) {
     const cmd = (enabled ? 'Enable' : 'Disable') + '-ScheduledTask -TaskPath ' + q(extra) + ' -TaskName ' + q(name) + ' | Out-Null; $?';
     return (await ps(cmd)).stdout.trim() === 'True';
   }
+  if (source === 'svc') return setService(name, enabled);
+  if (source === 'ctx' && extra === 'verb') return enabled ? regDeleteValue(name, 'LegacyDisable') : regSet(name, 'LegacyDisable', 'REG_SZ', '');
+  if (source === 'ctx') return enabled ? regDeleteValue(BLOCKED, name) : regSet(BLOCKED, name, 'REG_SZ', 'Cleaner Pro by Paker');
   return regSet(SOURCES[source].appr, name, 'REG_BINARY', enabled ? HEX_ON : HEX_OFF);
+}
+
+// Usługa: zmieniamy tylko tryb uruchamiania i zapamiętujemy poprzedni. Działająca usługa działa do restartu.
+async function setService(name, enabled) {
+  const key = 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\' + name;
+  if (enabled) {
+    const was = await regGet(SVC_KEEP, name); const start = was && [2, 3].includes(was.data) ? was.data : 3;
+    return (await ps('Set-Service -Name ' + q(name) + ' -StartupType ' + (start === 2 ? 'Automatic' : 'Manual') + ' -ErrorAction Stop; $?')).stdout.trim() === 'True';
+  }
+  const now = await regGet(key, 'Start'); if (!now || ![2, 3].includes(now.data)) return false; // sterowniki rozruchu i już wyłączone – nie ruszamy
+  if (!(await regSet(SVC_KEEP, name, 'REG_DWORD', now.data))) return false;
+  return (await ps('Set-Service -Name ' + q(name) + ' -StartupType Disabled -ErrorAction Stop; $?')).stdout.trim() === 'True';
 }
 
 async function remove(id) {
   const { source, extra, name } = parseId(id);
+  if (source === 'svc' || source === 'ctx') return false; // tylko włączanie i wyłączanie
   if (source === 'uwp') return false; // aplikacji ze Sklepu nie usuwa się z autostartu – można ją tylko wyłączyć
   if (source === 'task') {
     return (await ps('Unregister-ScheduledTask -TaskPath ' + q(extra) + ' -TaskName ' + q(name) + ' -Confirm:$false; $?')).stdout.trim() === 'True';
@@ -144,4 +246,4 @@ foreach($f in $fams){
   return out;
 }
 
-module.exports = { uwpLogos, list, setEnabled, remove, parseId, SOURCES };
+module.exports = { uwpLogos, list, part, publishers, scripts: { TASKS_PS, SERVICES_PS, CONTEXT_PS }, setEnabled, remove, parseId, SOURCES };
