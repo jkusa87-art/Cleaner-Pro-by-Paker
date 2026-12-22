@@ -140,7 +140,7 @@ const handlers = {
   'tweaks:apply': async (id) => privacy.apply(id),
   'tweaks:revert': async (id) => privacy.revert(id),
   'restore-point': async () => privacy.createRestorePoint(),
-  'open-url': async (url) => { if (/^https:\/\/(jkusa87-art\.github\.io|github\.com\/jkusa87-art)\//.test(url)) await shell.openExternal(url); return true; },
+  'open-url': async (url) => { if (/^https:\/\/(pakersoft\.com|jkusa87-art\.github\.io|github\.com\/jkusa87-art)\//.test(url)) await shell.openExternal(url); return true; },
   'confirm': async ({ title, message }) => {
     const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Anuluj', 'Tak, kontynuuj'], defaultId: 0, cancelId: 0, title: title || 'Potwierdź', message: message || '' });
     return r.response === 1;
