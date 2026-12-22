@@ -1,5 +1,7 @@
 # Cleaner Pro by Paker
 
+[English](README.en.md)
+
 Czyści i przyspiesza Windows. Odpowiednik CCleanera + debloatera w jednej aplikacji (Electron).
 
 ## Funkcje
