@@ -44,6 +44,7 @@ const PAGES = [
   { id: 'clean', icon: '🧹', label: 'Czyszczenie' },
   { id: 'registry', icon: '🗂', label: 'Rejestr' },
   { id: 'programs', icon: '📦', label: 'Programy' },
+  { id: 'updates', icon: '⬆', label: 'Aktualizacje' },
   { id: 'startup', icon: '🚀', label: 'Autostart' },
   { id: 'browsers', icon: '🌐', label: 'Przeglądarki' },
   { id: 'ads', icon: '🛡', label: 'Blokada reklam' },
@@ -63,6 +64,44 @@ async function go(id) {
   try { const el = await RENDER[id](); if(serial===viewSerial)v.replaceChildren(el); } catch (e) { if(serial===viewSerial)v.replaceChildren(h('div', { class: 'empty' }, 'Błąd: ' + e.message)); }
 }
 const head = (t, s) => [h('h1', {}, t), h('p', { class: 'sub' }, s)];
+
+// ---------- AKTUALIZACJE PROGRAMÓW ----------
+async function renderUpdates() {
+  const box = h('div', {}, ...head('Aktualizacje', 'Sprawdza, które z Twoich programów mają nowsze wersje, i aktualizuje zaznaczone. Używa wingeta, menedżera programów Microsoftu, który pobiera instalatory od producentów.'));
+  const out = h('div', {}); let rows = [];
+  const setRun = () => { runBtn.disabled = !rows.some((r) => r.cb.checked && !r.cb.disabled); };
+  const scan = async () => {
+    const r = await call('upd:list'); rows = []; out.replaceChildren();
+    if (r.missing) out.append(h('div', { class: 'empty' }, 'Nie znaleziono wingeta. Zainstaluj lub zaktualizuj „Instalator aplikacji” w Sklepie Microsoft i spróbuj ponownie.'));
+    else if (r.error) out.append(h('div', { class: 'empty' }, 'Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem i spróbuj ponownie.'));
+    else if (!r.items.length) out.append(h('div', { class: 'empty' }, '✓ Wszystkie programy są aktualne.'));
+    else {
+      const card = h('div', { class: 'list' });
+      for (const it of r.items) {
+        const cb = check(true); const st = h('span', { class: 'tag' }, h('span', { 'data-notr': '' }, it.version + ' → ' + it.available));
+        rows.push({ it, cb, st }); card.append(h('label', { class: 'item' }, cb, h('div', { class: 't' }, h('b', { 'data-notr': '' }, it.name), h('small', { 'data-notr': '' }, it.id)), st));
+      }
+      out.append(h('div', { class: 'grp' }, 'Dostępne aktualizacje: ' + r.items.length), card);
+    }
+    setTimeout(setRun, 0);
+  };
+  const runBtn = button('Aktualizuj zaznaczone', 'pri', async () => {
+    const todo = rows.filter((r) => r.cb.checked && !r.cb.disabled); if (!todo.length) return;
+    if (!(await confirmBox(T('Zaktualizować zaznaczone programy? Najpierw zapisz pracę i zamknij je. Instalując nowe wersje, akceptujesz licencje ich producentów.')))) return;
+    for (const r of rows) r.cb.disabled = true; for (const r of todo) r.st.textContent = 'czeka';
+    let good = 0;
+    for (const r of todo) { // po kolei: instalator Windows i tak nie wpuszcza dwóch naraz
+      r.st.replaceChildren(h('span', { class: 'spin' }), 'Aktualizuję…');
+      try { const x = await call('upd:run', r.it.id); r.done = x.ok; if (x.ok) good++; r.st.className = 'tag ' + (x.ok ? 'g' : 'w'); r.st.textContent = x.ok ? (x.reboot ? '✓ po ponownym uruchomieniu' : '✓ zaktualizowano') : 'nie udało się (' + (typeof x.code === 'number' ? '0x' + (x.code >>> 0).toString(16) : x.code) + ')'; }
+      catch (e) { r.st.className = 'tag w'; r.st.textContent = 'nie udało się (' + e.message + ')'; }
+    }
+    for (const r of rows) { r.cb.disabled = !!r.done; if (r.done) r.cb.checked = false; }
+    setTimeout(setRun, 0); toast('Zaktualizowano: ' + good + ' z ' + todo.length + '.', good < todo.length);
+  }, 'Aktualizuję…');
+  runBtn.disabled = true; out.addEventListener('change', setRun);
+  box.append(h('div', { class: 'row' }, button('Sprawdź aktualizacje', '', scan, 'Sprawdzam…'), runBtn), h('div', { style: 'height:12px' }), out);
+  return box;
+}
 
 // ---------- STAN SYSTEMU ----------
 async function renderHome() {
@@ -392,7 +431,7 @@ async function renderAssistant() {
   return box;
 }
 
-const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
+const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, updates: renderUpdates, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
 
 (async function init() {
   buildNav();

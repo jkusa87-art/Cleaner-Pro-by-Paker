@@ -17,6 +17,7 @@ const { run } = require('./src/lib/exec');
 const { regGet } = require('./src/lib/reg');
 const { windowsName } = require('./src/lib/sysname');
 const usage = require('./src/lib/usage');
+const updates = require('./src/lib/updates');
 
 let win;
 function createWindow() {
@@ -133,6 +134,8 @@ const handlers = {
   'prog:list': async () => uninstall.listPrograms(),
   'prog:uninstall': async ({ key, silent }) => uninstall.uninstall(key, !!silent),
   'prog:forget': async (key) => uninstall.forgetEntry(key),
+  'upd:list': async () => updates.list(),
+  'upd:run': async (id) => updates.upgrade(id),
   'apps:list': async () => uninstall.listApps(),
   'apps:remove': async ({ items, allUsers }) => uninstall.removeApps(items, !!allUsers),
   'br:list': async () => browsers.list(),

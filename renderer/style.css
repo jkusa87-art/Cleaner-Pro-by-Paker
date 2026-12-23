@@ -5,7 +5,7 @@ aside{width:230px;background:var(--panel);border-right:1px solid var(--line);dis
 .brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}.brand b{font-size:16px;display:block}.brand span{color:var(--acc);font-size:12px;display:block}.brand small{color:var(--mut);font-size:11px}
 .logo{width:44px;height:44px;object-fit:contain}
 nav{display:flex;flex-direction:column;gap:2px;flex:1}
-nav button{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center}
+nav button{all:unset;cursor:pointer;padding:7px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center}
 nav button:hover{background:var(--panel2);color:var(--text)}nav button.on{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 var(--acc)}
 .foot{color:var(--mut);font-size:11px;padding:8px}
 main{flex:1;overflow:auto;padding:22px 28px}
