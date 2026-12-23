@@ -22,7 +22,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Aktualizacje programów na prawdziwym wingecie
-        run: node -e "require('./src/lib/updates').list().then(r => { console.log(r.missing ? 'brak wingeta' : 'pozycje: ' + r.items.length, r.error || '', JSON.stringify(r.items.slice(0, 5))); process.exit(0); })"
+        run: |
+          node -e "require('./src/lib/updates').list().then(r => { console.log(r.missing ? 'brak wingeta' : 'pozycje ' + r.items.length, r.error || '', JSON.stringify(r.items.slice(0, 5))); process.exit(0); })"
       - run: npm run dist
       - name: Instalator (NSIS)
         shell: pwsh
