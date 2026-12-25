@@ -4,8 +4,8 @@ const assert = require('node:assert');
 const senior = require('../src/lib/senior');
 const { ps } = require('../src/lib/exec');
 const SNAP = `
-(Get-AppxPackage | ForEach-Object Name | Sort-Object -Unique) -join ','
-foreach($n in 'Spooler','WSearch','MapsBroker','XblAuthManager','XblGameSave','XboxNetApiSvc','DiagTrack','dmwappushservice','WinDefend','mpssvc','wuauserv','wscsvc'){ $s=Get-CimInstance Win32_Service -Filter "Name='$n'"; "$n $($s.StartMode) $($s.DelayedAutoStart)" }
+(Get-AppxPackage | Where-Object { -not $_.IsFramework } | ForEach-Object Name | Sort-Object -Unique) -join ','
+foreach($n in 'Spooler','WSearch','MapsBroker','XblAuthManager','XblGameSave','XboxNetApiSvc','DiagTrack','dmwappushservice','WinDefend','mpssvc','wuauserv','wscsvc'){ $s=Get-CimInstance Win32_Service -Filter "Name='$n'"; "$n $($s.StartMode) $($s.StartMode -eq 'Auto' -and $s.DelayedAutoStart)" }
 $p=Get-MpPreference; "def $($p.ScanAvgCPULoadFactor) $($p.ScanOnlyIfIdleEnabled) $($p.EnableLowCpuPriority)"
 $t=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize'; "transp $($t.EnableTransparency)"
 $t=Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced'; "task $($t.TaskbarAnimations)"

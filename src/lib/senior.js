@@ -2,6 +2,7 @@
 // Tryb „Komputer dla seniora”: plan z odpowiedzi użytkownika, zmiany z zapamiętanym stanem sprzed i pełne cofnięcie.
 // Zasady: ochrony i aktualizacji nie wyłączamy nigdy, bez względu na odpowiedzi; robimy tylko to, co umiemy cofnąć.
 const fsp = require('fs').promises;
+const os = require('os');
 const path = require('path');
 const { run, ps, psJson, q } = require('./exec');
 const { regGet, regSet, regDeleteValue } = require('./reg');
@@ -22,6 +23,7 @@ const APPS = [
   ['Microsoft.Getstarted', 'Porady', null], ['Microsoft.Microsoft3DViewer', 'Przeglądarka 3D', null], ['Microsoft.MixedReality.Portal', 'Portal rzeczywistości mieszanej', null],
   ['Microsoft.WindowsFeedbackHub', 'Centrum opinii', null], ['Microsoft.WindowsMaps', 'Mapy', null], ['Microsoft.Copilot', 'Copilot', null],
   ['Microsoft.549981C3F5F10', 'Cortana', null], ['Microsoft.Windows.DevHome', 'Dev Home', null], ['Microsoft.PowerAutomateDesktop', 'Power Automate', null],
+  ['MicrosoftWindows.Client.WebExperience', 'Widżety', null],
   ['Microsoft.MicrosoftOfficeHub', 'Office Hub', 'docs'], ['Microsoft.Office.OneNote', 'OneNote (Store)', 'docs'], ['Microsoft.MicrosoftStickyNotes', 'Sticky Notes', 'docs'],
   ['Microsoft.Todos', 'Microsoft To Do', 'docs'], ['Microsoft.MicrosoftJournal', 'Journal', 'docs'],
   ['Microsoft.OutlookForWindows', 'Nowy Outlook', 'mail'], ['microsoft.windowscommunicationsapps', 'Poczta i Kalendarz (stare)', 'mail'], ['Microsoft.People', 'Osoby', 'mail'],
@@ -190,7 +192,9 @@ async function plan(usesList) {
     const a = apps.find((x) => x.name.toLowerCase() === name.toLowerCase());
     if (a && unused(use, uses)) items.push({ id: 'app:' + a.name, kind: 'app', group: 'Aplikacje Windows', label, prev: a });
   }
+  const win11 = parseInt(os.release().split('.')[2], 10) >= 22000;
   for (const id of TWEAK_IDS.concat(uses.has('games') ? [] : ['gamedvr'])) {
+    if (id === 'widgets' && win11) continue; // Windows 11 chroni to ustawienie; zamiast niego odinstalowujemy pakiet widżetów
     const t = tweaks.find((x) => x.id === id); if (t && !t.applied) items.push({ id: 'tweak:' + id, kind: 'tweak', group: 'Ustawienia Windows', label: t.name, desc: t.desc, prev: id });
   }
   current = new Map(items.map((i) => [i.id, i]));

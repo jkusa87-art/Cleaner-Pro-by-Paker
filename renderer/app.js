@@ -420,15 +420,15 @@ async function renderSenior() {
   }, 'Przywracam…');
 
   function showResult(s, note) {
-    const cmp = h('div', { class: 'card' }, seniorCompare(s.before, s.after));
     const again = button('Zmierz teraz', 'pri', async () => {
       const r = await call('senior:measure');
       if (r.needsRestart) return toast(T('Najpierw uruchom komputer ponownie. Dopiero wtedy pomiar będzie uczciwy.'), true);
-      cmp.replaceChildren(seniorCompare(r.before, r.after));
+      showResult(r);
     }, 'Mierzę…');
-    body.replaceChildren(...[note, h('div', { class: 'grp' }, 'Przed i po'), cmp,
+    body.replaceChildren(...[note, h('div', { class: 'grp' }, 'Przed i po'), h('div', { class: 'card' }, seniorCompare(s.before, s.after)),
       s.after ? null : h('p', { class: 'sub' }, 'Uruchom komputer ponownie, odczekaj 5 minut, wróć tutaj i kliknij „Zmierz teraz”.'),
       h('div', { class: 'row' }, again, undoBtn(), h('button', { class: 'btn', onclick: showQuestions }, 'Zmień odpowiedzi'))].filter(Boolean));
+    $('main').scrollTop = 0;
   }
 
   function showQuestions() {
@@ -479,6 +479,7 @@ async function renderSenior() {
     }, 'Odchudzam…');
     if (!p.items.length) run.disabled = true;
     body.replaceChildren(...kids, h('div', { class: 'row', style: 'margin-top:14px' }, run, back));
+    $('main').scrollTop = 0;
   }
   if (st) showResult(st); else showQuestions();
   return box;

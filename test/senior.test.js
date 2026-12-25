@@ -42,6 +42,7 @@ test('senior: teksty ekranu mają komplet tłumaczeń', () => {
   const texts = [...part.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]).filter((t) => /^[A-ZŻŹĆŁŚÓ][a-ząęółśżźćń]/.test(t));
   const lib = fs.readFileSync(path.join(__dirname, '../src/lib/senior.js'), 'utf8');
   texts.push(...[...lib.matchAll(/(?:label|desc|group): '([^']+)'/g)].map((m) => m[1]));
+  texts.push(...senior.APPS.map((a) => a[1]).filter((n) => /[ąęółśżźćń(]|^(Porady|Mapy|Osoby)$/.test(n) && !/Store/.test(n)));
   assert.ok(texts.length > 50);
   for (const t of texts) { const r = keys.get(t); assert.ok(r, 'brak tłumaczenia: ' + t); assert.strictEqual(r.length, 14, t); assert.ok(r.every((x) => x.trim()), t); }
 });

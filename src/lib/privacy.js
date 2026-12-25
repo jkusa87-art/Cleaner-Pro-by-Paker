@@ -102,7 +102,7 @@ async function apply(id) {
   if (!state[id]) {
     const orig = { reg: [], services: [] };
     for (const e of t.reg || []) orig.reg.push({ key: e.key, name: e.name, prev: await getVal(e.key, e.name) });
-    for (const s of t.services || []) orig.services.push({ name: s, prev: await svcStart(s) });
+    for (const s of t.services || []) orig.services.push({ name: s, prev: await svcStart(s), delayed: ((await getVal('HKLM\\SYSTEM\\CurrentControlSet\\Services\\' + s, 'DelayedAutostart')) || {}).data === 1 });
     state[id] = orig; await writeState(state);
   }
   let ok = true;
@@ -127,8 +127,9 @@ async function revert(id) {
   }
   for (const s of t.services || []) {
     const o = orig && orig.services.find((x) => x.name === s);
-    const target = SC_NAMES[o && o.prev !== null && o.prev !== 4 ? o.prev : 3] || 'demand';
-    await run('sc.exe', ['config', s, 'start=', target]);
+    if (o && o.prev === null) continue; // usługi nie było
+    const prev = o ? o.prev : 3; // bez zapisu: na żądanie
+    await run('sc.exe', ['config', s, 'start=', prev === 2 && o.delayed ? 'delayed-auto' : SC_NAMES[prev] || 'demand']);
   }
   if (t.restartExplorer) await restartExplorer();
   if (orig) { delete state[id]; await writeState(state); }
