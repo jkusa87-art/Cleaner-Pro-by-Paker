@@ -16,7 +16,7 @@ function h(tag, attrs, ...kids) {
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; const i = Math.min(4, Math.floor(Math.log(b) / Math.log(1024))); return (b / 1024 ** i).toFixed(i ? 1 : 0) + ' ' + u[i]; };
 let toastT;
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 5500); }
-const confirmBox = (message, title) => call('confirm', { message, title });
+const confirmBox = (message, title) => call('confirm', { message: T(message), title });
 let working = 0;
 function mascot(on) {
   working = Math.max(0, working + (on ? 1 : -1));
@@ -182,7 +182,7 @@ async function renderRegistry() {
     out.replaceChildren(); checks.clear();
     if (!issues.length) { out.append(h('div', { class: 'empty' }, '✓ Nie znaleziono problemów.')); return; }
     for (const [g, arr] of Object.entries(grouped(issues, 'label'))) {
-      out.append(h('div', { class: 'grp' }, g + ' (' + arr.length + ')'));
+      out.append(h('div', { class: 'grp', 'data-notr': '' }, T(g) + ' (' + arr.length + ')'));
       const card = h('div', { class: 'list' });
       for (const i of arr) { const cb = check(true); checks.set(i.id, [cb, i]); card.append(h('label', { class: 'item' }, cb, h('div', { class: 't' }, h('b', {}, i.detail || i.key), h('small', {}, i.key + (i.name ? ' → ' + i.name : ''))))); }
       out.append(card);
@@ -202,7 +202,7 @@ async function renderRegistry() {
     const list = await call('reg:backups'); bk.replaceChildren(h('div', { class: 'grp' }, 'Kopie zapasowe rejestru'));
     if (!list.length) { bk.append(h('div', { class: 'empty' }, 'Brak kopii.')); return; }
     const card = h('div', { class: 'list' });
-    for (const b of list) card.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, new Date(b.created).toLocaleString('pl-PL')), h('small', {}, b.count + ' wpisów')),
+    for (const b of list) card.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, new Date(b.created).toLocaleString(window.PakerI18n.lang)), h('small', {}, b.count + ' wpisów')),
       button('Przywróć', 'sm', async () => { if (!(await confirmBox('Przywrócić tę kopię rejestru?'))) return; const r = await call('reg:restore', b.id); toast(r.ok ? 'Przywrócono.' : 'Przywrócono częściowo: ' + r.imported + '/' + r.total, !r.ok); }, '…')));
     bk.append(card);
   }
@@ -213,18 +213,18 @@ async function renderRegistry() {
 
 // ---------- PROGRAMY ----------
 function agoText(days) {
-  if (days < 1) return 'dziś';
-  if (days === 1) return 'wczoraj';
-  if (days < 31) return days + ' dni temu';
+  if (days < 1) return T('dziś');
+  if (days === 1) return T('wczoraj');
+  if (days < 31) return T('{0} dni temu', days);
   const m = Math.floor(days / 30);
-  if (m < 12) return m + ' mies. temu';
-  const y = Math.floor(days / 365); return y + (y === 1 ? ' rok temu' : y < 5 ? ' lata temu' : ' lat temu');
+  if (m < 12) return T('{0} mies. temu', m);
+  const y = Math.floor(days / 365); return T(y === 1 ? '{0} rok temu' : y < 5 ? '{0} lata temu' : '{0} lat temu', y);
 }
 // Opis użycia programu. „Rzadko używany” = ostatnie uruchomienie 90+ dni temu lub brak śladów w programie zainstalowanym od 6+ miesięcy.
 function usageLine(x) {
   if (!x) return h('span', { class: 'use' }, 'sprawdzam użycie…');
-  if (x.status === 'ok') return h('span', { class: 'use ok' }, 'Ostatnio używany: ' + agoText(x.days));
-  if (x.status === 'stale' || x.status === 'old') return h('span', { class: 'use warn' }, 'Ostatnio używany: ' + agoText(x.days) + ' – rozważ usunięcie');
+  if (x.status === 'ok') return h('span', { class: 'use ok', 'data-notr': '' }, T('Ostatnio używany: {0}', agoText(x.days)));
+  if (x.status === 'stale' || x.status === 'old') return h('span', { class: 'use warn', 'data-notr': '' }, T('Ostatnio używany: {0}', agoText(x.days)) + ' – ' + T('rozważ usunięcie'));
   if (x.status === 'nodata') return h('span', { class: 'use warn' }, 'Brak śladów użycia od dawna – możliwe, że nieużywany');
   return h('span', { class: 'use' }, 'Brak danych o użyciu');
 }
@@ -341,7 +341,7 @@ async function renderAds() {
   const box = h('div', {}, ...head('Blokada reklam', 'Dwie warstwy: lista blokad w pliku hosts (cały system) oraz AdGuard AdBlocker instalowany w przeglądarkach.'));
   const st = await call('ads:status');
   box.append(h('div', { class: 'card' }, h('div', { class: 'row' },
-    h('div', { class: 'grow' }, h('b', {}, 'Blokada reklam i śledzenia w całym systemie (plik hosts)'), h('div', { class: 'sub', style: 'margin:4px 0 0' }, 'Blokuje domeny reklamowe we wszystkich przeglądarkach i aplikacjach. ' + (st.hosts.active ? 'Aktywna: ' + st.hosts.count + ' domen.' : 'Nieaktywna.') + ' Nie usuwa reklam YouTube.')),
+    h('div', { class: 'grow' }, h('b', {}, 'Blokada reklam i śledzenia w całym systemie (plik hosts)'), h('div', { class: 'sub', style: 'margin:4px 0 0' }, 'Blokuje domeny reklamowe we wszystkich przeglądarkach i aplikacjach. Nie usuwa reklam YouTube.', ' ', st.hosts.active ? h('span', {}, 'Aktywna: ' + st.hosts.count + ' domen.') : null)),
     swtch(st.hosts.active, async (i) => { try { const r = await call('ads:hosts', i.checked); if (!r.ok) throw new Error(r.error); toast(i.checked ? 'Włączono (' + r.count + ' domen, lista ' + (r.source === 'online' ? 'aktualna z internetu' : 'awaryjna offline') + ').' : 'Wyłączono.'); go('ads'); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }))));
   const c = h('div', { class: 'card' }, h('b', {}, 'Blokery reklam w przeglądarkach'), h('p', { class: 'sub', style: 'margin:4px 0 8px' }, 'Instalowane zasadą przeglądarki (z oficjalnych sklepów). Chrome, Edge i Firefox dostają AdGuard AdBlocker. Brave ma wbudowane blokowanie (Shields).'));
   for (const e of st.ext) c.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', {}, e.name), h('small', {}, e.ext)), swtch(e.active, async (i) => { const ok = await call('ads:ext', { id: e.id, enable: i.checked }); if (!ok) { i.checked = !i.checked; toast('Nie udało się (uprawnienia administratora?)', true); } else toast(i.checked ? 'Dodatek pojawi się po restarcie przeglądarki.' : 'Zasada usunięta (dodatek odinstaluj ręcznie, jeśli chcesz).'); })));
@@ -355,7 +355,7 @@ async function renderPrivacy() {
   box.append(h('div', { class: 'row' }, button('Utwórz punkt przywracania', '', async () => { const ok = await call('restore-point'); toast(ok ? 'Punkt przywracania utworzony.' : 'Nie udało się (Windows pozwala na jeden punkt na 24 h; sprawdź też, czy włączona jest Ochrona systemu).', !ok); }, 'Tworzę…')));
   for (const [g, arr] of Object.entries(grouped(tw.filter((t) => t.group !== BL_GROUP), 'group'))) {
     box.append(h('div', { class: 'grp' }, g)); const card = h('div', { class: 'list' });
-    for (const t of arr) card.append(h('div', { class: 'item' }, swtch(t.applied, async (i) => { try { const ok = await call(i.checked ? 'tweaks:apply' : 'tweaks:revert', t.id); if (!ok) throw new Error('Zmiana nie powiodła się'); toast((i.checked ? 'Zastosowano: ' : 'Cofnięto: ') + t.name); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
+    for (const t of arr) card.append(h('div', { class: 'item' }, swtch(t.applied, async (i) => { try { const ok = await call(i.checked ? 'tweaks:apply' : 'tweaks:revert', t.id); if (!ok) throw new Error('Zmiana nie powiodła się'); toast(T(i.checked ? 'Zastosowano: {0}' : 'Cofnięto: {0}', T(t.name))); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
       h('div', { class: 't' }, h('b', {}, t.name), h('small', {}, t.desc)), t.admin ? h('span', { class: 'tag w' }, 'admin') : null));
     box.append(card);
   }
@@ -637,10 +637,24 @@ async function renderAssistant() {
 const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, updates: renderUpdates, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat, senior: renderSenior };
 RENDER.disks = renderDisks;
 
+// Instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc), otwarta na temacie bieżącej zakładki.
+const GUIDE = { startup: 1, programs: 2, updates: 2, registry: 3, browsers: 4, ads: 4, privacy: 4, debloat: 4, disks: 5 };
+$('#howTo').onclick = () => {
+  const on = $('#nav button.on'); const net = navigator.onLine;
+  const src = 'https://pakersoft.com/pomoc/?app=cleaner-pro&embed=1&g=' + ((on && GUIDE[on.dataset.id]) || 0) + '&lang=' + window.PakerI18n.lang + '&theme=' + (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  $('#guideNet').hidden = net; $('#guideBox').hidden = !net; $('#guideBox').replaceChildren(...(net ? [h('iframe', { src, title: T('Jak to działa') })] : []));
+  $('#guide').showModal();
+};
+$('#guideClose').onclick = () => $('#guide').close();
+$('#guide').addEventListener('close', () => $('#guideBox').replaceChildren()); // zatrzymuje animację
+
 (async function init() {
   buildNav();
   try {
+    // okna potwierdzeń rysuje proces główny, więc dostaje teksty w języku programu
+    const texts = ['Anuluj', 'Wyczyść', 'Potwierdź', 'Potwierdź czyszczenie', 'Tak, kontynuuj', 'Usunięcia nie można cofnąć. Zamknij aplikacje korzystające z tych plików.', 'Kosz zostanie opróżniony ze wszystkich dysków.', 'Zamknij przeglądarki; czyszczenie ciasteczek wyloguje Cię ze stron.', 'Zapisz i zsynchronizuj wszystkie dokumenty Office.'];
     S.info = await call('sys:info'); S.cats = await call('clean:categories');
+    await call('texts', Object.fromEntries(texts.concat(S.cats.map((c) => c.name)).map((k) => [k, T(k)])));
     $('#foot').textContent = 'v' + S.info.version + ' · ' + S.info.host;
     if (!S.info.admin) { const b = $('#banner'); b.textContent = 'Program działa bez uprawnień administratora – część funkcji (rejestr HKLM, usługi, hosts) nie zadziała. Uruchom go jako administrator.'; b.classList.remove('hidden'); }
   } catch (e) { toast('Błąd startu: ' + e.message, true); }

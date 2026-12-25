@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https://pakersoft.com https://jkusa87-art.github.io; connect-src 'self' https://pakersoft.com https://jkusa87-art.github.io">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: https://pakersoft.com https://jkusa87-art.github.io; connect-src 'self' https://pakersoft.com https://jkusa87-art.github.io; frame-src https://pakersoft.com">
 <title>Cleaner Pro by Paker</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="paker-theme.css">
@@ -16,6 +16,7 @@
 <aside id="side">
   <div class="brand"><img class="logo" src="img/logo.png" alt=""><div><b>Cleaner Pro</b><span>by Paker</span><small>czyści i przyspiesza Windows</small></div></div>
   <nav id="nav"></nav>
+  <button type="button" id="howTo"><span aria-hidden="true">?</span>Jak to działa</button>
   <select id="lang" aria-label="Language" data-notr class="langsel"></select>
   <div class="foot" id="foot"></div>
 </aside>
@@ -24,6 +25,7 @@
   <section id="view"></section>
 </main>
 <div id="mascot" class="mascot"><img id="mascotImg" src="img/mascot-idle.png" alt=""></div>
+<dialog id="guide"><div class="row"><b class="grow">Jak to działa</b><button type="button" class="btn sm" id="guideClose">Zamknij</button></div><p id="guideNet" class="empty" hidden>Do obejrzenia instrukcji potrzebny jest internet.</p><div id="guideBox"></div></dialog>
 <div id="toast" class="toast hidden"></div>
 <script src="i18n.js"></script>
 <script src="assistant-speech.js"></script>

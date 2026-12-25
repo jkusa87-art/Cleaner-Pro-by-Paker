@@ -51,7 +51,7 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 :root[data-theme="light"] .btn.danger{border-color:#e3a3ac;color:#b3283d}
 :root[data-theme="light"] .btn.pri{color:#fff}
 :root[data-theme="light"] .tag.g{border-color:#9bd9bc}:root[data-theme="light"] .tag.w{border-color:#e6c27a}
-:root[data-theme="light"] .sw i{background:#c5cee0}
+:root[data-theme="light"] .sw i{background:#c5cee0}:root[data-theme="light"] .sw input:checked+i{background:var(--acc)}
 :root[data-theme="light"] .toast{box-shadow:0 8px 30px #0003}
 #paker-theme.floating{right:24px}
 
@@ -73,3 +73,10 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 /* Sprzęt i szyfrowanie */
 .item.bl{flex-wrap:wrap}.blkey{flex:0 0 100%}.blkey code{display:block;font:600 15px/1.6 Consolas,monospace;user-select:text;overflow-wrap:anywhere}.blkey small{white-space:normal!important}
 nav{min-height:0;overflow-y:auto}@media(max-height:760px){nav button{padding:4px 12px}}
+
+/* Instrukcja „Jak to działa” */
+#howTo{all:unset;cursor:pointer;margin-top:6px;padding:7px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center}#howTo:hover{background:var(--panel2);color:var(--text)}#howTo:focus-visible{outline:2px solid var(--acc)}
+#howTo span{width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;font-size:11px;font-weight:700;box-shadow:0 0 0 1.5px currentColor}
+#guide{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:10px 12px}#guide::backdrop{background:#0008}
+#guide[open]{display:flex;flex-direction:column;gap:8px;box-sizing:border-box;width:min(960px,calc(100vw - 24px));height:min(700px,calc(100vh - 24px));max-width:none;max-height:none}
+#guideBox{flex:1;min-height:0}#guideBox[hidden]{display:none}#guideBox iframe{width:100%;height:100%;border:0;border-radius:10px}

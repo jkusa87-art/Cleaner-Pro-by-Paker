@@ -64,5 +64,6 @@ Something not working or missing? **[Write or record a voice message](https://pa
 - **Cleaning**: temporary files, recycle bin, thumbnails, Windows Update and browser caches and more.
 - **Registry**: dead entries, with an automatic backup and one-click restore.
 - **Programs, startup items and browser extensions** in one place.
+- **Computer for seniors**: asks what you use and turns off the rest with one button. Protection and updates always stay on, with a before/after measurement and full undo.
 - **Ad blocking** through the hosts file and a browser extension.
 - About 20 reversible notification and privacy settings; removal of preinstalled apps.
