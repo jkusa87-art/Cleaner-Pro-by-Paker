@@ -86,6 +86,9 @@ async function programExtras(items) {
 }
 
 let cleaning = false, assistantScanning = false;
+// Teksty okien potwierdzeń w języku programu (przysyła je interfejs; bez nich zostaje polski).
+let texts = new Map();
+const tr = (k) => texts.get(k) || k;
 const handlers = {
   'prog:present': async (keys) => uninstall.present(keys),
   'startup:icons': async (items) => startupIcons(items),
@@ -104,19 +107,20 @@ const handlers = {
     }
     finally { assistantScanning = false; }
   },
+  'texts': async (m) => { texts = new Map(Object.entries(m || {}).filter(([, v]) => typeof v === 'string' && v && v.length < 400).slice(0, 200)); return true; },
   'clean:run': async (ids) => {
     const categories = cleaner.selectedCategories(ids);
     if (!categories.length || cleaning || assistantScanning) return [];
     cleaning = true;
     try {
-      const details = categories.map(c => '• ' + c.name).join('\n');
+      const details = categories.map(c => '• ' + tr(c.name)).join('\n');
       const warnings = ['Usunięcia nie można cofnąć. Zamknij aplikacje korzystające z tych plików.'];
       if (ids.includes('recycle')) warnings.push('Kosz zostanie opróżniony ze wszystkich dysków.');
       if (ids.some(id => ['br-cookies', 'ff-history', 'br-history'].includes(id))) warnings.push('Zamknij przeglądarki; czyszczenie ciasteczek wyloguje Cię ze stron.');
       if (ids.includes('app-office')) warnings.push('Zapisz i zsynchronizuj wszystkie dokumenty Office.');
       const r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: ['Anuluj', 'Wyczyść'], defaultId: 0, cancelId: 0,
-        title: 'Potwierdź czyszczenie', message: warnings.join('\n'), detail: details
+        type: 'warning', buttons: [tr('Anuluj'), tr('Wyczyść')], defaultId: 0, cancelId: 0,
+        title: tr('Potwierdź czyszczenie'), message: warnings.map(tr).join('\n'), detail: details
       });
       return r.response === 1 ? await cleaner.clean(ids) : [];
     } finally { cleaning = false; }
@@ -168,7 +172,7 @@ const handlers = {
   'restore-point': async () => privacy.createRestorePoint(),
   'open-url': async (url) => { if (/^https:\/\/(pakersoft\.com|jkusa87-art\.github\.io|github\.com\/jkusa87-art)\//.test(url)) await shell.openExternal(url); return true; },
   'confirm': async ({ title, message, buttons }) => {
-    const r = await dialog.showMessageBox(win, { type: 'question', buttons: Array.isArray(buttons) && buttons.length === 2 ? buttons.map(String) : ['Anuluj', 'Tak, kontynuuj'], defaultId: 0, cancelId: 0, title: title || 'Potwierdź', message: message || '' });
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: Array.isArray(buttons) && buttons.length === 2 ? buttons.map(String) : [tr('Anuluj'), tr('Tak, kontynuuj')], defaultId: 0, cancelId: 0, title: title || tr('Potwierdź'), message: message || '' });
     return r.response === 1;
   },
 };
