@@ -7,6 +7,7 @@ const upgrades = require('../src/lib/upgrades');
 const { ps } = require('../src/lib/exec');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
+  const d = await ps("$ErrorActionPreference='Continue'; $env:PSModulePath; Get-Partition -DriveLetter $env:SystemDrive[0] | Out-String; @(1) | ConvertTo-Json; Get-CimInstance -Namespace 'root\\Microsoft\\Windows\\Storage' -ClassName MSFT_PhysicalDisk | Select-Object DeviceId,MediaType,BusType,Size | Out-String"); console.log('DIAG', d.stdout, d.stderr.slice(0, 1500));
   const list = await disks.list(); console.log('DYSKI', JSON.stringify(list));
   assert.ok(list.length && list.some((d) => d.system) && list.every((d) => d.size > 0) && list.some((d) => d.driver));
   const mem = await upgrades.memory(); console.log('PAMIĘĆ', JSON.stringify(mem)); assert.ok(mem.total > 0);

@@ -25,6 +25,8 @@ jobs:
         run: |
           node -e "require('./src/lib/updates').list().then(r => { console.log(r.missing ? 'brak wingeta' : 'pozycje ' + r.items.length, r.error || '', JSON.stringify(r.items.slice(0, 5))); process.exit(0); })"
       - run: node test/disks-windows.js
+        # cmd, bo pwsh 7 przekazuje swoje PSModulePath i psuje moduły Windows PowerShell 5.1
+        shell: cmd
       - run: npm run dist
       - name: Instalator (NSIS)
         shell: pwsh
@@ -57,6 +59,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node test/disks-windows.js --need-bitlocker
+        # cmd, bo pwsh 7 przekazuje swoje PSModulePath i psuje moduły Windows PowerShell 5.1
+        shell: cmd
   release:
     if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/wydaj-v') || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
     needs: [build, disks]
