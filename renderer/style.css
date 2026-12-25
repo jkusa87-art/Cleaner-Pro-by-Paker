@@ -72,7 +72,10 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 .senior-table .good{color:var(--acc)}.senior-table .bad{color:var(--warn)}
 /* Sprzęt i szyfrowanie */
 .item.bl{flex-wrap:wrap}.blkey{flex:0 0 100%}.blkey code{display:block;font:600 15px/1.6 Consolas,monospace;user-select:text;overflow-wrap:anywhere}.blkey small{white-space:normal!important}
-nav{min-height:0;overflow-y:auto}@media(max-height:760px){nav button{padding:4px 12px}}
+nav{min-height:0;overflow-y:auto}
+/* Niskie okno: menu mieści się bez przewijania także tam, gdzie nazwy mają dwie linie */
+@media(max-height:760px){aside{padding:10px 12px 6px}.brand{padding:2px 8px 8px}nav{gap:1px}nav button{padding:4px 12px;line-height:1.25}.foot{padding:4px 8px}}
+@media(max-height:690px){.brand small{display:none}.logo{width:36px;height:36px}nav{gap:0}nav button{padding:3px 12px;line-height:1.2;font-size:13px}}
 
 /* Instrukcja „Jak to działa” */
 #howTo{all:unset;cursor:pointer;margin-top:6px;padding:7px 12px;border-radius:8px;color:var(--mut);display:flex;gap:10px;align-items:center}#howTo:hover{background:var(--panel2);color:var(--text)}#howTo:focus-visible{outline:2px solid var(--acc)}
