@@ -56,6 +56,10 @@ const TWEAKS = [
     reg: [d(ADV, 'HideFileExt', 0)] },
   { id: 'hidden', group: 'Odchudzanie Windows', name: 'Pokaż ukryte pliki', desc: 'Eksplorator pokazuje ukryte foldery i pliki.', restartExplorer: true,
     reg: [d(ADV, 'Hidden', 1)] },
+
+  // Pokazywane na stronie „Sprzęt i szyfrowanie”
+  { id: 'no-auto-encrypt', group: 'Szyfrowanie BitLocker', name: 'Nie szyfruj dysku automatycznie', desc: 'Windows 11 potrafi sam włączyć szyfrowanie. To ustawienie temu zapobiega. Dysku już zaszyfrowanego nie zmienia.', admin: true,
+    reg: [d('HKLM\\SYSTEM\\CurrentControlSet\\Control\\BitLocker', 'PreventDeviceEncryption', 1)] },
 ];
 
 // ---------- parsowanie ----------

@@ -51,6 +51,7 @@ const PAGES = [
   { id: 'ads', icon: '🛡', label: 'Blokada reklam' },
   { id: 'privacy', icon: '🔔', label: 'Powiadomienia i prywatność' },
   { id: 'debloat', icon: '✂', label: 'Debloat aplikacji' },
+  { id: 'disks', icon: '💽', label: 'Sprzęt i szyfrowanie' },
 ];
 function buildNav() {
   const nav = $('#nav');
@@ -127,7 +128,12 @@ async function renderHome() {
       h('div', { class: 'stat' }, h('b', {}, st.filter((x) => x.enabled).length), h('span', {}, 'programów w autostarcie'))),
       h('div', { class: 'row' }, button('Przejdź do czyszczenia', '', () => go('clean')), button('Przejdź do rejestru', '', () => go('registry')), button('Przejdź do autostartu', '', () => go('startup'))));
   }, 'Analizuję…');
-  box.append(btn, h('div', { style: 'height:16px' }), out);
+  const note = h('div', {});
+  call('bl:status').then((st) => { // ludzie często nie wiedzą, że Windows zaszyfrował im dysk
+    const v = st.items.find((x) => ['on', 'waiting', 'encrypting'].includes(x.state)); if (!v) return;
+    note.append(h('div', { class: 'card row' }, h('div', { class: 'grow', 'data-notr': '' }, T('Dysk {0} jest zaszyfrowany BitLockerem. Sprawdź, czy masz klucz odzyskiwania.', v.drive)), button('Sprawdź klucz', 'sm', () => go('disks'))));
+  }).catch(() => {});
+  box.append(note, btn, h('div', { style: 'height:16px' }), out);
   return box;
 }
 
@@ -347,12 +353,96 @@ async function renderPrivacy() {
   const box = h('div', {}, ...head('Powiadomienia i prywatność', 'Każde ustawienie można cofnąć – program zapamiętuje poprzednie wartości.'));
   const tw = await call('tweaks:list');
   box.append(h('div', { class: 'row' }, button('Utwórz punkt przywracania', '', async () => { const ok = await call('restore-point'); toast(ok ? 'Punkt przywracania utworzony.' : 'Nie udało się (Windows pozwala na jeden punkt na 24 h; sprawdź też, czy włączona jest Ochrona systemu).', !ok); }, 'Tworzę…')));
-  for (const [g, arr] of Object.entries(grouped(tw, 'group'))) {
+  for (const [g, arr] of Object.entries(grouped(tw.filter((t) => t.group !== BL_GROUP), 'group'))) {
     box.append(h('div', { class: 'grp' }, g)); const card = h('div', { class: 'list' });
     for (const t of arr) card.append(h('div', { class: 'item' }, swtch(t.applied, async (i) => { try { const ok = await call(i.checked ? 'tweaks:apply' : 'tweaks:revert', t.id); if (!ok) throw new Error('Zmiana nie powiodła się'); toast((i.checked ? 'Zastosowano: ' : 'Cofnięto: ') + t.name); } catch (e) { i.checked = !i.checked; toast(e.message, true); } }),
       h('div', { class: 't' }, h('b', {}, t.name), h('small', {}, t.desc)), t.admin ? h('span', { class: 'tag w' }, 'admin') : null));
     box.append(card);
   }
+  return box;
+}
+
+// ---------- SPRZĘT I SZYFROWANIE ----------
+const BL_GROUP = 'Szyfrowanie BitLocker';
+const BL_STATE = {
+  off: ['', 'Nie jest zaszyfrowany'], on: ['w', 'Zaszyfrowany'], waiting: ['w', 'Zaszyfrowany, ochrona jeszcze niewłączona'],
+  encrypting: ['w', 'Trwa szyfrowanie: {0}%'], decrypting: ['g', 'Trwa odszyfrowywanie, zostało {0}%'],
+  locked: ['w', 'Zablokowany. Odblokuj go w Eksploratorze plików kluczem odzyskiwania.'], unknown: ['', 'Nie udało się odczytać stanu'],
+};
+const UP_GAIN = ['Bez zysku', 'Mały zysk', 'Średni zysk', 'Duży zysk'];
+// Zysk to typowe wartości dla takich części, nie pomiar tego komputera (jest o tym uwaga na stronie).
+function upgradeText(a, hw) {
+  const ramGain = a.why === 'low' ? T('Przeglądarka z wieloma kartami i kilka programów naraz przestaną zacinać komputer. Celuj w co najmniej 8 GB.') : T('Teraz zajęte jest {0}% pamięci. Zysk zobaczysz, gdy pracujesz w kilku dużych programach naraz.', hw.ramUsed);
+  return {
+    hdd: () => [T('Wymień dysk HDD na SSD'), T('W laptopie zwykle pasuje SSD SATA 2,5 cala. W nowszych komputerach sprawdź też złącze M.2.'), T('Windows zwykle startuje w 15–30 sekund zamiast 1–3 minut. Duże pliki czytają się około 5 razy szybciej.')],
+    emmc: () => [T('Dołóż dysk SSD, jeśli jest wolne złącze'), T('Pamięć eMMC jest zwykle wlutowana. Część laptopów ma jednak wolne złącze M.2 albo miejsce na dysk 2,5 cala.'), T('Windows i programy uruchomią się wyraźnie szybciej. Duże pliki czytają się zwykle około 2 razy szybciej.')],
+    'ram-add': () => [T('Dołóż pamięć RAM'), T('Wolne gniazda według BIOS-u: {0}. Pasujący typ: {1}.', a.free, a.module), ramGain],
+    'ram-swap': () => [T('Wymień moduły RAM na większe'), T('Nie widać wolnego gniazda. Pasujący typ: {0}.', a.module), ramGain],
+    'ram-fixed': () => [T('Pamięci RAM raczej nie da się dołożyć'), T('Wygląda na wlutowaną w płytę główną.'), T('Pomoże wyłączenie zbędnych programów w autostarcie.')],
+    'ram-max': () => [T('Pamięci RAM nie da się zwiększyć'), T('Według BIOS-u komputer ma już maksymalną ilość pamięci.'), T('Pomoże wyłączenie zbędnych programów w autostarcie.')],
+    space: () => [T('Wymień dysk na większy'), T('Na dysku systemowym zostało tylko {0}. Najpierw spróbuj zakładki Czyszczenie.', fmt(hw.diskFree)), T('Aktualizacje Windows przestaną się wywracać z braku miejsca. Samej szybkości przybędzie niewiele.')],
+    sata: () => [T('Dysku SSD SATA nie warto wymieniać na NVMe'), T('Szybszy dysk ma sens głównie przy kopiowaniu i montażu dużych plików.'), T('Na co dzień prawie nie zobaczysz różnicy.')],
+  }[a.id]();
+}
+async function renderDisks() {
+  const box = h('div', {}, ...head('Sprzęt i szyfrowanie', 'Co masz w środku, co warto dołożyć lub wymienić i czy Windows zaszyfrował dysk.'));
+  const [hw, bl, tw] = await Promise.all([call('hw:info'), call('bl:status'), call('tweaks:list')]);
+  const dl = hw.disks; const mem = hw.mem; const card = h('div', { class: 'list' });
+  for (const d of dl) card.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', { 'data-notr': '' }, d.name),
+    h('small', { 'data-notr': '' }, [fmt(d.size), d.external ? 'USB' : '', d.driver ? T('Sterownik Windows: {0}', d.driver) : ''].filter(Boolean).join(' · ')),
+    d.problem ? h('span', { class: 'use warn' }, 'Windows zgłasza problem z tym dyskiem. Zrób kopię danych.') : null),
+    d.system ? h('span', { class: 'tag g' }, 'Dysk systemowy') : null, d.kind ? h('span', { class: 'tag', 'data-notr': '' }, d.kind) : h('span', { class: 'tag' }, 'Nieznany typ')));
+  if (!dl.length) card.append(h('div', { class: 'empty' }, 'Brak danych'));
+  const gb = (b) => Math.round(b / 1024 ** 3) + ' GB';
+  const ram = h('div', { class: 'item' }, h('div', { class: 't' }, h('b', { 'data-notr': '' }, 'RAM ' + (mem.total ? gb(mem.total) : fmt(S.info.ramTotal))),
+    h('span', { class: 'use', 'data-notr': '' }, mem.modules.map((m) => [gb(m.size), m.form, m.type, m.speed || ''].filter(Boolean).join(' ')).join(' + ')),
+    h('span', { class: 'use', 'data-notr': '' }, [T('Zajęte teraz: {0}%', hw.ramUsed), mem.slots ? T('Gniazda zajęte: {0} z {1}', mem.modules.length, mem.slots) : '', mem.max ? T('Maksimum według BIOS-u: {0}', gb(mem.max)) : ''].filter(Boolean).join(' · '))));
+  card.append(ram);
+  const tips = h('div', { class: 'list' });
+  for (const a of hw.advice) {
+    const [title, how, gain] = upgradeText(a, hw);
+    tips.append(h('div', { class: 'item' }, h('div', { class: 't' }, h('b', { 'data-notr': '' }, title), h('span', { class: 'use', 'data-notr': '' }, how), h('span', { class: 'use' + (a.gain ? ' ok' : ''), 'data-notr': '' }, gain)), h('span', { class: 'tag' + (a.gain > 1 ? ' g' : '') }, UP_GAIN[a.gain])));
+  }
+  if (!hw.advice.length) tips.append(h('div', { class: 'empty' }, 'Nie widać części, której wymiana dałaby wyraźny zysk.'));
+  const vols = h('div', { class: 'list' }); const shown = new Map();
+
+  const keyFile = (drive, ks) => [T('Klucz odzyskiwania dysku {0}', drive), T('Komputer: {0}', S.info.host), '', ...ks.flatMap((k) => [T('Identyfikator klucza: {0}', k.id), k.key, '']), T('Nie trzymaj klucza tylko na tym komputerze. Wydrukuj go albo zapisz na pendrivie.'), ''].join('\n');
+  const getKeys = async (drive) => { const ks = await call('bl:keys', drive); if (!ks.length) toast(T('Dysk {0} nie ma klucza odzyskiwania.', drive), true); return ks; };
+  const row = (v) => {
+    const [cls, text] = BL_STATE[v.state]; const enc = ['on', 'waiting', 'encrypting'].includes(v.state); const hasKey = enc || v.state === 'decrypting'; const ks = shown.get(v.drive);
+    return h('div', { class: 'item bl' }, h('div', { class: 't' }, h('b', {}, h('span', { 'data-notr': '' }, v.drive + ' '), v.system ? h('span', { class: 'tag g' }, 'Dysk systemowy') : null), h('span', { class: 'use' + (cls === 'w' ? ' warn' : cls === 'g' ? ' ok' : ''), 'data-notr': '' }, T(text, v.percent))),
+      hasKey ? button(ks ? 'Ukryj klucz' : 'Pokaż klucz', 'sm', async () => { if (ks) shown.delete(v.drive); else { const r = await getKeys(v.drive); if (r.length) shown.set(v.drive, r); } await refresh(); }, '…') : null,
+      hasKey ? button('Zapisz klucz do pliku', 'sm', async () => {
+        const r = await getKeys(v.drive); if (!r.length) return;
+        const to = await call('bl:save', { name: 'BitLocker ' + S.info.host + ' ' + v.drive[0] + '.txt', text: keyFile(v.drive, r) }); if (!to) return;
+        const onEnc = (await call('bl:status')).items.some((x) => x.drive === to && x.state !== 'off');
+        toast(T(onEnc ? 'Zapisano klucz, ale na zaszyfrowanym dysku. Skopiuj go na pendrive albo wydrukuj.' : 'Zapisano klucz.'), onEnc);
+      }, '…') : null,
+      enc ? button('Wyłącz BitLocker', 'sm danger', async () => {
+        const ok = await call('confirm', { title: T('Wyłącz BitLocker'), buttons: [T('Anuluj'), T('Wyłącz BitLocker')], message: T('Wyłączyć BitLocker na dysku {0}?\n\nPliki zostaną na miejscu, ale po kradzieży komputera każdy będzie mógł je odczytać. Na komputerze firmowym najpierw zapytaj administratora.\n\nOdszyfrowywanie może potrwać kilka godzin. Podłącz zasilacz.', v.drive) });
+        if (!ok) return;
+        const r = await call('bl:decrypt', v.drive);
+        toast(r.ok ? T('Odszyfrowywanie ruszyło. Możesz normalnie korzystać z komputera.') : r.reason === 'others' ? T('Najpierw wyłącz BitLocker na pozostałych dyskach.') : T('Nie udało się wyłączyć BitLockera ({0}).', r.code), !r.ok);
+        await refresh();
+      }, '…') : null,
+      ks && hasKey ? h('div', { class: 'blkey', 'data-notr': '' }, ks.map((k) => h('div', {}, h('small', {}, T('Identyfikator klucza: {0}', k.id)), h('code', {}, k.key)))) : null);
+  };
+  let timer = null;
+  const draw = (st) => {
+    clearTimeout(timer);
+    if (!st.ok) vols.replaceChildren(h('div', { class: 'empty' }, 'Nie udało się odczytać stanu BitLockera. Uruchom program jako administrator.'));
+    else vols.replaceChildren(...(st.items.length ? st.items.map(row) : [h('div', { class: 'empty' }, 'Brak danych')]));
+    if (st.items.some((v) => v.state === 'decrypting' || v.state === 'encrypting')) timer = setTimeout(() => { if (box.isConnected) refresh().catch(() => {}); }, 5000);
+  };
+  async function refresh() { draw(await call('bl:status')); }
+  draw(bl);
+  box.append(h('div', { class: 'grp' }, 'Co warto dołożyć lub wymienić'), tips,
+    h('p', { class: 'sub', style: 'margin:8px 0 0' }, 'To typowe wartości, nie pomiar tego komputera. Przed zakupem sprawdź model na stronie producenta.'),
+    h('div', { class: 'grp' }, 'Dyski i pamięć'), card, h('div', { class: 'grp' }, BL_GROUP),
+    h('p', { class: 'sub' }, 'BitLocker chroni dane po kradzieży komputera. Po naprawie, aktualizacji BIOS-u albo awarii Windows może jednak zażądać klucza odzyskiwania. Bez niego danych nie odzyska nikt, nawet serwis.'), vols);
+  for (const t of tw.filter((x) => x.group === BL_GROUP)) box.append(h('div', { class: 'list', style: 'margin-top:14px' }, h('div', { class: 'item' }, swtch(t.applied, async (i) => {
+    try { if (!(await call(i.checked ? 'tweaks:apply' : 'tweaks:revert', t.id))) throw new Error(T('Zmiana nie powiodła się')); if (i.checked) toast('✓ ' + T(t.name)); } catch (e) { i.checked = !i.checked; toast(e.message, true); }
+  }), h('div', { class: 't' }, h('b', {}, t.name), h('span', { class: 'use' }, t.desc)))));
   return box;
 }
 
@@ -545,6 +635,7 @@ async function renderAssistant() {
 }
 
 const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, updates: renderUpdates, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat, senior: renderSenior };
+RENDER.disks = renderDisks;
 
 (async function init() {
   buildNav();
