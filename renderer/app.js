@@ -638,7 +638,7 @@ const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClea
 RENDER.disks = renderDisks;
 
 // Instrukcja „Jak to działa” (wspólna: pakersoft.com/pomoc), otwarta na temacie bieżącej zakładki.
-const GUIDE = { startup: 1, programs: 2, updates: 2, registry: 3, browsers: 4, ads: 4, privacy: 4, debloat: 4, disks: 5 };
+const GUIDE = { startup: 1, programs: 2, updates: 2, registry: 3, browsers: 4, ads: 4, privacy: 4, debloat: 4, disks: 5, senior: 6 };
 $('#howTo').onclick = () => {
   const on = $('#nav button.on'); const net = navigator.onLine;
   const src = 'https://pakersoft.com/pomoc/?app=cleaner-pro&embed=1&g=' + ((on && GUIDE[on.dataset.id]) || 0) + '&lang=' + window.PakerI18n.lang + '&theme=' + (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
