@@ -28,7 +28,8 @@ Get-CimInstance Win32_DiskDrive | ForEach-Object {
   $drv["$($_.Index)"] = $svc
 }
 Get-CimInstance -Namespace 'root\\Microsoft\\Windows\\Storage' -ClassName MSFT_PhysicalDisk | ForEach-Object {
-  [pscustomobject]@{ name=$_.FriendlyName; media=[int]$_.MediaType; bus=[int]$_.BusType; size=[double]$_.Size; health=[int]$_.HealthStatus; driver=$drv["$($_.DeviceId)"]; system=("$($_.DeviceId)" -eq "$sys") }
+  $r = $_.CimInstanceProperties # surowe liczby: po wczytaniu modułu Storage $_.MediaType jest tekstem „SSD”
+  [pscustomobject]@{ name=$_.FriendlyName; media=$r['MediaType'].Value; bus=$r['BusType'].Value; size=[double]$_.Size; health=$r['HealthStatus'].Value; driver=$drv["$($_.DeviceId)"]; system=("$($_.DeviceId)" -eq "$sys") }
 }`);
   return rows.map(toDisk).sort((a, b) => b.system - a.system);
 }
