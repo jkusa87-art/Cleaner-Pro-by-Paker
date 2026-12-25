@@ -31,7 +31,7 @@ jobs:
           if (-not (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
           $v = node -p "require('./package.json').version"
           Push-Location installer
-          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DSRCDIR=..\dist\win-unpacked cleaner.nsi
+          & "C:\Program Files (x86)\NSIS\makensis.exe" /DVERSION=$v /DVINUM=$($v -replace '-.*$','') /DSRCDIR=..\dist\win-unpacked cleaner.nsi
           if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
           Pop-Location
       - name: Suma kontrolna
@@ -46,9 +46,23 @@ jobs:
             dist/CleanerPro-Windows.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
+  # Prawdziwy Windows 11: plan, wyłączenie, cofnięcie i porównanie stanu.
+  senior:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-11-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node test/senior-windows.js
   release:
     if: github.event_name != 'pull_request' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/wydaj-v') || (github.event_name == 'workflow_dispatch' && inputs.tag != ''))
-    needs: build
+    needs: [build, senior]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -86,4 +100,9 @@ jobs:
           if [[ -z "$existing" ]]; then existing="$(git ls-remote origin "refs/tags/$tag" | cut -f1)"; fi
           [[ -z "$existing" || "$existing" == "$GITHUB_SHA" ]]
           gh release create "$tag" --target "$GITHUB_SHA" --draft --title "Cleaner Pro by Paker $tag" --generate-notes dist/CleanerPro-Windows.exe dist/SHA256SUMS.txt
-          gh release edit "$tag" --draft=false --latest
+          # Wersja z dopiskiem (np. 1.5.0-test.1) to wydanie próbne: nie zastępuje najnowszego.
+          if [[ "$tag" == *-* ]]; then
+            gh release edit "$tag" --draft=false --prerelease --latest=false
+          else
+            gh release edit "$tag" --draft=false --latest
+          fi

@@ -63,3 +63,10 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 .cnt{margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--panel2);font-size:12px;color:var(--mut)}.cnt:empty{display:none}
 .who{display:block;color:var(--mut);font-size:13px}.who:empty{display:none}.startlist .sw{order:2}.startlist .btn{order:3}
 .sw input{display:block;position:absolute;opacity:0;width:100%;height:100%;margin:0;z-index:1;cursor:pointer}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}.sw input:disabled+i{opacity:.5}
+
+/* Komputer dla seniora */
+.senior-uses{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:4px 18px}.senior-uses label{display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer;font-size:15px}
+.senior-note{padding:5px 0;color:var(--text)}.senior-note.g{color:var(--acc)}.senior-note.w{color:var(--warn)}
+.senior-group{margin-bottom:8px}.senior-group summary{cursor:pointer;padding:9px 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}.senior-group[open] summary{margin-bottom:6px}
+.senior-table{width:100%;border-collapse:collapse}.senior-table th,.senior-table td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.senior-table th:first-child{text-align:left;font-weight:500}.senior-table tr:last-child>*{border-bottom:0}
+.senior-table .good{color:var(--acc)}.senior-table .bad{color:var(--warn)}

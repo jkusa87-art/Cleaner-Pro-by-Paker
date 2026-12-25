@@ -40,6 +40,7 @@ const S = { cats: [], scan: {}, regIssues: null, info: null };
 
 const PAGES = [
   { id: 'home', icon: '◉', label: 'Stan systemu' },
+  { id: 'senior', icon: '☕', label: 'Komputer dla seniora' },
   { id: 'assistant', icon: '✦', label: 'Asystent Paker' },
   { id: 'clean', icon: '🧹', label: 'Czyszczenie' },
   { id: 'registry', icon: '🗂', label: 'Rejestr' },
@@ -372,6 +373,117 @@ async function renderDebloat() {
   return box;
 }
 
+// ---------- KOMPUTER DLA SENIORA ----------
+const SENIOR_USES = [
+  ['bank', 'Bank przez internet'], ['docs', 'Dokumenty i notatki'], ['print', 'Drukarka lub drukowanie do PDF'], ['mail', 'Poczta w programie (nie w przeglądarce)'],
+  ['calls', 'Rozmowy wideo (Teams, Skype)'], ['media', 'Programy do filmów i muzyki'], ['games', 'Gry z Windows i Xbox'], ['phone', 'Telefon połączony z komputerem'],
+  ['cloud', 'Zdjęcia i pliki w OneDrive'], ['search', 'Szukanie w treści plików'],
+];
+const SENIOR_ADVICE = {
+  ok: 'Sprzęt wystarczy do internetu i dokumentów. Odchudzenie powinno pomóc.',
+  hdd: 'Dysk talerzowy HDD to główny powód powolnej pracy. Wymiana na SSD da więcej niż każdy program.',
+  emmc: 'Dysk eMMC jest wolny. Odchudzenie pomoże, ale nie zastąpi dysku SSD.',
+  ram: 'Mało pamięci RAM. Jeśli się da, zwiększ ją do 8 GB.',
+  'ram-min': 'Za mało pamięci na Windows. Do samego internetu lepszy będzie lekki Linux, na przykład Linux Mint Xfce.',
+  space: 'Na dysku systemowym jest mało miejsca. Zacznij od zakładki Czyszczenie.',
+};
+const seniorSafety = (code, hw) => ({
+  'av-ok': ['g', T('Antywirus działa: {0}', hw.av)],
+  'av-off': ['w', T('Nie znaleziono włączonego antywirusa. Włącz ochronę, zanim zalogujesz się do banku.')],
+  'upd-ok': ['g', T('Ostatnia aktualizacja Windows: {0}', hw.updated)],
+  'upd-old': ['w', T('Windows dawno nie dostał aktualizacji (ostatnia: {0}). Otwórz Windows Update, zanim zalogujesz się do banku.', hw.updated)],
+  esu: ['w', T('Windows 10 dostaje poprawki do 12 października 2027, ale tylko po zapisaniu komputera do programu ESU. Sprawdź to w Windows Update.')],
+}[code]);
+const seniorNote = (cls, text) => h('div', { class: 'senior-note ' + cls, 'data-notr': '' }, (cls === 'g' ? '✓ ' : '⚠ ') + text);
+let seniorUses = ['bank', 'docs', 'print'];
+
+function seniorCompare(b, a) {
+  const sec = (ms) => (ms ? Math.round(ms / 1000) + ' s' : '–');
+  const rows = [['Pamięć RAM w użyciu', fmt(b.ram), a && fmt(a.ram), a && b.ram - a.ram, fmt], ['Działające procesy', b.procs, a && a.procs, a && b.procs - a.procs, String], ['Działające usługi', b.svcs, a && a.svcs, a && b.svcs - a.svcs, String],
+    ['Programy w autostarcie', b.autostart, a && a.autostart, a && b.autostart - a.autostart, String], ['Czas uruchamiania Windows', sec(b.bootMs), a && sec(a.bootMs), a && b.bootMs && a.bootMs ? b.bootMs - a.bootMs : null, sec]];
+  return h('table', { class: 'senior-table' }, h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, 'Przed'), h('th', {}, 'Po'), h('th', {}, 'Różnica'))),
+    h('tbody', {}, rows.map(([n, x, y, diff, f]) => h('tr', {}, h('th', {}, n), h('td', { 'data-notr': '' }, x), h('td', { 'data-notr': '' }, y == null || y === false ? '–' : y),
+      h('td', { 'data-notr': '', class: diff > 0 ? 'good' : diff < 0 ? 'bad' : '' }, !a || diff == null ? '–' : diff > 0 ? '−' + f(diff) : diff < 0 ? '+' + f(-diff) : '0')))));
+}
+
+async function renderSenior() {
+  const box = h('div', {}, ...head('Komputer dla seniora', 'Kilka pytań i jeden przycisk. Program wyłącza tylko to, z czego nie korzystasz, i wszystko można cofnąć.'));
+  const [hw, st] = await Promise.all([call('senior:hardware'), call('senior:status')]);
+  const body = h('div', {}); box.append(body);
+  if (hw.otherUser) box.insertBefore(h('div', { class: 'banner' }, 'Program działa na innym koncie niż zalogowany użytkownik. Zaloguj się na konto z uprawnieniami administratora i uruchom go ponownie.'), body);
+
+  const undoBtn = () => button('Cofnij wszystko', 'danger', async () => {
+    if (!(await confirmBox(T('Przywrócić wszystko, co wyłączył ten tryb?')))) return;
+    const r = await call('senior:revert');
+    toast(r.failed.length ? T('Nie udało się przywrócić: {0}. Spróbuj ponownie.', r.failed.map((x) => T(x)).join(', ')) : T('Przywrócono wszystko. Uruchom komputer ponownie.'), r.failed.length > 0);
+    go('senior');
+  }, 'Przywracam…');
+
+  function showResult(s, note) {
+    const cmp = h('div', { class: 'card' }, seniorCompare(s.before, s.after));
+    const again = button('Zmierz teraz', 'pri', async () => {
+      const r = await call('senior:measure');
+      if (r.needsRestart) return toast(T('Najpierw uruchom komputer ponownie. Dopiero wtedy pomiar będzie uczciwy.'), true);
+      cmp.replaceChildren(seniorCompare(r.before, r.after));
+    }, 'Mierzę…');
+    body.replaceChildren(...[note, h('div', { class: 'grp' }, 'Przed i po'), cmp,
+      s.after ? null : h('p', { class: 'sub' }, 'Uruchom komputer ponownie, odczekaj 5 minut, wróć tutaj i kliknij „Zmierz teraz”.'),
+      h('div', { class: 'row' }, again, undoBtn(), h('button', { class: 'btn', onclick: showQuestions }, 'Zmień odpowiedzi'))].filter(Boolean));
+  }
+
+  function showQuestions() {
+    const checks = new Map();
+    const grid = h('div', { class: 'senior-uses' }, SENIOR_USES.map(([id, label]) => { const c = check(seniorUses.includes(id)); checks.set(id, c); return h('label', {}, c, h('span', {}, label)); }));
+    const next = button('Pokaż plan', 'pri', async () => {
+      seniorUses = [...checks].filter(([, c]) => c.checked).map(([id]) => id);
+      showPlan(await call('senior:plan', seniorUses));
+    }, 'Przygotowuję plan…');
+    if (hw.otherUser) next.disabled = true;
+    body.replaceChildren(h('div', { class: 'grp' }, 'Ocena sprzętu'),
+      h('div', { class: 'card' }, h('div', { class: 'row', 'data-notr': '' }, h('span', { class: 'tag' }, hw.cpu.trim()), h('span', { class: 'tag' }, 'RAM ' + fmt(hw.ram)), hw.kind ? h('span', { class: 'tag' }, hw.kind + ' ' + fmt(hw.disk)) : null),
+        hw.advice.map((c) => h('div', { class: 'senior-note ' + (c === 'ok' ? 'g' : 'w') }, SENIOR_ADVICE[c]))),
+      h('div', { class: 'grp' }, 'Z czego korzystasz?'),
+      h('div', { class: 'card' }, h('p', { class: 'sub' }, 'Zaznacz wszystko, czego używasz. Internet i YouTube w przeglądarce działają zawsze.'), grid),
+      h('div', { class: 'row' }, next, st ? undoBtn() : null));
+  }
+
+  function showPlan(p) {
+    const checks = new Map(); const bank = seniorUses.includes('bank'); const kids = [];
+    kids.push(h('div', { class: 'grp' }, bank ? 'Zanim zalogujesz się do banku' : 'Ochrona'), h('div', { class: 'card' },
+      seniorNote('g', T('Ochrony nie wyłączamy nigdy: Defender, zapora, SmartScreen i aktualizacje zostają.')), hw.safety.map((c) => seniorNote(...seniorSafety(c, hw))),
+      bank ? seniorNote('g', T('Do banku używaj aktualnej przeglądarki, na przykład Edge, Chrome albo Firefox.')) : null));
+    kids.push(h('div', { class: 'grp' }, 'Co zostanie wyłączone'));
+    if (p.oneDriveLinked) kids.push(h('p', { class: 'sub' }, 'OneDrive jest połączony z kontem i może trzymać Twoje pliki, więc go nie ruszamy.'));
+    if (!p.items.length) kids.push(h('div', { class: 'empty' }, 'Nie ma tu nic do wyłączenia.'));
+    const marks = new Map();
+    for (const [g, arr] of Object.entries(grouped(p.items, 'group'))) {
+      const rows = arr.map((i) => { const c = check(true); const m = h('span', { class: 'tag' }); m.hidden = true; checks.set(i.id, c); marks.set(i.id, m); return h('label', { class: 'item' }, c, h('div', { class: 't' }, h('b', {}, i.label), i.desc ? h('small', {}, i.desc) : null), m); });
+      kids.push(h('details', { class: 'senior-group' }, h('summary', {}, h('span', {}, g), h('span', { class: 'cnt' }, arr.length)), h('div', { class: 'list' }, rows)));
+    }
+    const back = h('button', { class: 'btn', onclick: showQuestions }, 'Wróć');
+    const run = button('Odchudź komputer', 'pri', async () => {
+      const ids = [...checks].filter(([, c]) => c.checked).map(([id]) => id); if (!ids.length) return toast('Nic nie zaznaczono.');
+      if (!(await confirmBox(T('Wyłączyć zaznaczone elementy? Zapisz pracę i zamknij inne programy. Potem trzeba będzie uruchomić komputer ponownie.')))) return;
+      back.disabled = true; checks.forEach((c) => { c.disabled = true; }); const bad = []; let good = 0;
+      try {
+        const b = await call('senior:begin');
+        for (const id of ids) {
+          let ok = false; try { ok = await call('senior:step', id); } catch { ok = false; }
+          const m = marks.get(id); m.hidden = false; m.className = 'tag ' + (ok ? 'g' : 'w'); m.textContent = ok ? '✓' : '!';
+          if (ok) good++; else bad.push(p.items.find((i) => i.id === id).label);
+        }
+        const notes = h('div', { class: 'card' }, seniorNote('g', T('Wyłączono elementów: {0}', good)), bad.length ? seniorNote('w', T('Nie udało się wyłączyć: {0}', bad.map((x) => T(x)).join(', '))) : null,
+          b.restorePoint ? null : seniorNote('w', T('Punkt przywracania Windows nie powstał. Zmiany i tak cofniesz tutaj przyciskiem „Cofnij wszystko”.')));
+        showResult(await call('senior:status'), notes);
+      } catch (e) { back.disabled = false; checks.forEach((c) => { c.disabled = false; }); throw e; }
+    }, 'Odchudzam…');
+    if (!p.items.length) run.disabled = true;
+    body.replaceChildren(...kids, h('div', { class: 'row', style: 'margin-top:14px' }, run, back));
+  }
+  if (st) showResult(st); else showQuestions();
+  return box;
+}
+
 // ---------- ASYSTENT (tylko odczyt) ----------
 async function renderAssistant() {
   const box=h('div',{},...head('Asystent Paker','Lokalny doradca tekstowy. Analiza według reguł, bez usuwania plików.'));
@@ -431,7 +543,7 @@ async function renderAssistant() {
   return box;
 }
 
-const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, updates: renderUpdates, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat };
+const RENDER = { home: renderHome, assistant: renderAssistant, clean: renderClean, registry: renderRegistry, programs: renderPrograms, updates: renderUpdates, startup: renderStartup, browsers: renderBrowsers, ads: renderAds, privacy: renderPrivacy, debloat: renderDebloat, senior: renderSenior };
 
 (async function init() {
   buildNav();

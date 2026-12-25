@@ -19,7 +19,10 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 BrandingText "${APPNAME} ${VERSION}"
-VIProductVersion "${VERSION}.0"
+!ifndef VINUM
+  !define VINUM "${VERSION}"
+!endif
+VIProductVersion "${VINUM}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "Instalator ${APPNAME}"
 VIAddVersionKey "FileVersion" "${VERSION}"
