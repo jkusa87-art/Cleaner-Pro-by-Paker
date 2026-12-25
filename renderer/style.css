@@ -63,3 +63,7 @@ button.on{outline:1px solid var(--acc);color:var(--acc)}
 .cnt{margin-left:8px;padding:1px 8px;border-radius:99px;background:var(--panel2);font-size:12px;color:var(--mut)}.cnt:empty{display:none}
 .who{display:block;color:var(--mut);font-size:13px}.who:empty{display:none}.startlist .sw{order:2}.startlist .btn{order:3}
 .sw input{display:block;position:absolute;opacity:0;width:100%;height:100%;margin:0;z-index:1;cursor:pointer}.sw input:focus-visible+i{outline:2px solid var(--acc);outline-offset:2px}.sw input:disabled+i{opacity:.5}
+
+/* Sprzęt i szyfrowanie */
+.item.bl{flex-wrap:wrap}.blkey{flex:0 0 100%}.blkey code{display:block;font:600 15px/1.6 Consolas,monospace;user-select:text;overflow-wrap:anywhere}.blkey small{white-space:normal!important}
+nav{min-height:0;overflow-y:auto}@media(max-height:760px){nav button{padding:4px 12px}}

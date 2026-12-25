@@ -13,6 +13,8 @@ const uninstall = require('./src/lib/uninstall');
 const browsers = require('./src/lib/browsers');
 const adblock = require('./src/lib/adblock');
 const privacy = require('./src/lib/privacy');
+const disks = require('./src/lib/disks');
+const upgrades = require('./src/lib/upgrades');
 const { run } = require('./src/lib/exec');
 const { regGet } = require('./src/lib/reg');
 const { windowsName } = require('./src/lib/sysname');
@@ -147,10 +149,26 @@ const handlers = {
   'tweaks:list': async () => privacy.list(),
   'tweaks:apply': async (id) => privacy.apply(id),
   'tweaks:revert': async (id) => privacy.revert(id),
+  'hw:info': async () => {
+    const [list, mem, sys] = await Promise.all([disks.list(), upgrades.memory(), sysInfo()]);
+    const ramUsed = Math.round((1 - sys.ramFree / sys.ramTotal) * 100);
+    return { disks: list, mem, ramUsed, diskFree: sys.diskFree, advice: upgrades.advise(mem, list, { ramUsed, diskFree: sys.diskFree, diskTotal: sys.diskTotal }) };
+  },
+  'bl:status': async () => disks.volumes(),
+  'bl:keys': async (drive) => disks.keys(drive),
+  'bl:decrypt': async (drive) => disks.decrypt(drive),
+  'bl:save': async ({ name, text }) => {
+    const dir = path.join(app.getPath('desktop'), 'Paker', 'Cleaner Pro by Paker');
+    await fs.promises.mkdir(dir, { recursive: true }).catch(() => {});
+    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(dir, path.basename(String(name))), filters: [{ name: 'TXT', extensions: ['txt'] }] });
+    if (r.canceled || !r.filePath) return null;
+    await fs.promises.writeFile(r.filePath, '\uFEFF' + String(text).replace(/\n/g, '\r\n'));
+    return r.filePath.slice(0, 2).toUpperCase();
+  },
   'restore-point': async () => privacy.createRestorePoint(),
   'open-url': async (url) => { if (/^https:\/\/(pakersoft\.com|jkusa87-art\.github\.io|github\.com\/jkusa87-art)\//.test(url)) await shell.openExternal(url); return true; },
-  'confirm': async ({ title, message }) => {
-    const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Anuluj', 'Tak, kontynuuj'], defaultId: 0, cancelId: 0, title: title || 'Potwierdź', message: message || '' });
+  'confirm': async ({ title, message, buttons }) => {
+    const r = await dialog.showMessageBox(win, { type: 'question', buttons: Array.isArray(buttons) && buttons.length === 2 ? buttons.map(String) : ['Anuluj', 'Tak, kontynuuj'], defaultId: 0, cancelId: 0, title: title || 'Potwierdź', message: message || '' });
     return r.response === 1;
   },
 };

@@ -195,3 +195,49 @@ if (process.platform === 'win32') test('Windows: usługi, zadania i menu – odc
     const c = await startup.part('context'); assert.ok(!c.some((i) => /^Microsoft/.test(i.publisher)));
   } finally { await run('sc.exe', ['delete', svc]); await run('schtasks.exe', ['/delete', '/tn', 'PakerTestTask', '/f']); await run('reg.exe', ['delete', verb, '/f']); }
 });
+
+// ---------- sprzęt i szyfrowanie ----------
+const disks = require('../src/lib/disks');
+const upgrades = require('../src/lib/upgrades');
+const GB = 1024 ** 3;
+
+test('dyski: rodzaj z numerów WMI', () => {
+  assert.deepStrictEqual([[4, 17], [0, 17], [4, 11], [3, 11], [4, 8], [0, 13], [0, 11]].map(([m, b]) => disks.diskKind(m, b)), ['SSD NVMe', 'SSD NVMe', 'SSD SATA', 'HDD', 'SSD', 'eMMC / SD', '']);
+  const d = disks.toDisk({ name: ' X ', media: 4, bus: 17, size: 5, health: 1, driver: 'nvmedisk', system: true });
+  assert.deepStrictEqual([d.name, d.driver, d.problem, d.system], ['X', 'nvmedisk.sys', true, true]);
+});
+
+test('BitLocker: stany woluminu, kody błędów i zły dysk', () => {
+  const st = (lock, conv, prot) => disks.volumeState({ lock, conv, prot });
+  assert.deepStrictEqual([st(0, 0, 0), st(0, 1, 1), st(0, 1, 0), st(0, 2, 0), st(0, 3, 0), st(1, null, 2), st(0, null, null)], ['off', 'on', 'waiting', 'encrypting', 'decrypting', 'locked', 'unknown']);
+  assert.ok(disks.decryptResult(0).ok);
+  assert.strictEqual(disks.decryptResult(0x80310029).reason, 'others');
+  assert.strictEqual(disks.decryptResult(0x80070005).code, '0x80070005');
+  assert.strictEqual(disks.decryptResult(NaN).ok, false);
+  for (const x of ['C', "C:'; calc", 'C:\\', '', null]) assert.throws(() => disks.checkDrive(x));
+});
+
+test('podpowiedzi: co dołożyć i kiedy nic nie obiecywać', () => {
+  const mem = (sizes, slots, max, type = 26, form = 12) => upgrades.toMemory([{ kind: 'array', slots, max: max * 1024 * 1024 }, ...sizes.map((s) => ({ kind: 'module', size: s * GB, type, form, speed: 2400 }))]);
+  const ids = (m, kind, used = 50, free = 100) => upgrades.advise(m, [{ system: true, kind }], { ramUsed: used, diskFree: free, diskTotal: 250 }).map((a) => a.id);
+  assert.deepStrictEqual(ids(mem([4], 2, 16), 'HDD'), ['hdd', 'ram-add']);
+  assert.deepStrictEqual(ids(mem([2, 2], 2, 16), 'SSD'), ['ram-swap']);
+  assert.deepStrictEqual(ids(mem([4], 2, 4), 'SSD'), ['ram-max']);
+  assert.deepStrictEqual(ids(mem([4], 1, 4, 30, 0), 'eMMC / SD'), ['emmc', 'ram-fixed']);
+  assert.deepStrictEqual(ids(mem([8], 2, 32), 'SSD NVMe'), []);
+  assert.deepStrictEqual(ids(mem([8], 2, 32), 'SSD NVMe', 90, 10), ['ram-add', 'space']);
+  assert.deepStrictEqual(ids(mem([8, 8], 2, 32), 'SSD SATA', 90), ['sata']);
+  assert.deepStrictEqual(ids(upgrades.toMemory([]), 'SSD'), []);
+  assert.strictEqual(upgrades.advise(mem([4], 2, 16), [], { ramUsed: 1, diskFree: 1, diskTotal: 1 })[0].module, 'SO-DIMM DDR4 2400');
+});
+
+test('sprzęt i szyfrowanie: komplet tłumaczeń na 14 języków', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const rows = new Map([...read('renderer/i18n.js').matchAll(/RAW \+?= ("(?:[^"\\]|\\.)*");/g)].flatMap((m) => JSON.parse(m[1]).split('\n')).filter(Boolean).map((l) => [l.split('|')[0], l.split('|')]));
+  const app = read('renderer/app.js');
+  const part = app.slice(app.indexOf('SPRZĘT I SZYFROWANIE'), app.indexOf('// ---------- DEBLOAT'));
+  const texts = [...part.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]).filter((t) => /^[A-ZŻŹĆŁŚÓ][a-ząęółśżźćń]/.test(t) && !/^(Zastosowano|Cofnięto): $|^BitLocker $/.test(t));
+  texts.push('Dysk {0} jest zaszyfrowany BitLockerem. Sprawdź, czy masz klucz odzyskiwania.', 'Sprawdź klucz', ...privacy.TWEAKS.filter((t) => t.id === 'no-auto-encrypt').flatMap((t) => [t.name, t.desc, t.group]));
+  assert.ok(texts.length > 50);
+  for (const t of texts) { const r = rows.get(t); assert.ok(r, 'brak tłumaczenia: ' + t); assert.ok(r.length === 14 && r.every((x) => x.trim()), t); }
+});

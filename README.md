@@ -70,6 +70,7 @@ Czyści i przyspiesza Windows. Odpowiednik CCleanera + debloatera w jednej aplik
 - **Blokada reklam**: lista domen w pliku hosts (cały system) + AdGuard AdBlocker instalowany zasadą przeglądarki (Chrome, Edge, Firefox).
 - **Powiadomienia i prywatność**: ~20 odwracalnych ustawień (toasty, reklamy w Start, telemetria, Copilot, Bing w wyszukiwarce, widżety, klasyczne menu Win11…).
 - **Ikona i animacja**: czarodziejka z miotłą (`build/icon.ico`, `renderer/img/witch-anim.webp`); animuje się podczas skanowania i czyszczenia.
+- **Sprzęt i szyfrowanie**: rodzaj dysku (HDD, SSD, NVMe, eMMC), jego stan i sterownik, moduły RAM i wolne gniazda, podpowiedzi, co warto dołożyć lub wymienić i ile to zwykle daje. Stan BitLockera, odczyt i zapis klucza odzyskiwania, wyłączenie szyfrowania po potwierdzeniu i blokada automatycznego szyfrowania.
 - **Debloat aplikacji**: usuwanie preinstalowanych aplikacji (Sklep, Kalkulator, Zdjęcia itp. są chronione).
 
 ## Uruchomienie / budowanie
