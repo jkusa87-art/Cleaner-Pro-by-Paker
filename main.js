@@ -1,5 +1,6 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage } = require('electron');
+require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
