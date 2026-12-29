@@ -28,6 +28,23 @@ jobs:
         # cmd, bo pwsh 7 przekazuje swoje PSModulePath i psuje moduły Windows PowerShell 5.1
         shell: cmd
       - run: npm run dist
+      - name: Okno programu zostaje otwarte
+        shell: pwsh
+        run: |
+          # okno ma się pojawić i zostać (program z uprawnieniami administratora potrafił zniknąć po 2 sekundach)
+          function Keep-Window($exe, $root, $times) {
+            $env:ELECTRON_ENABLE_LOGGING = '1'
+            foreach ($n in 1..$times) {
+              $run = Start-Process -FilePath $exe -PassThru -RedirectStandardError "err.txt" -RedirectStandardOutput "out.txt"
+              $seen = $false
+              foreach ($i in 1..20) { Start-Sleep 1; $run.Refresh(); if ($run.HasExited) { break }; if ($run.MainWindowHandle -ne 0) { $seen = $true } }
+              Write-Host "$exe, próba ${n}: $i s, zamknięty: $($run.HasExited), okno: $($run.MainWindowTitle)"
+              if ($run.HasExited -or -not $seen -or $run.MainWindowTitle -notmatch 'Paker') { Get-Content err.txt, out.txt | Select-Object -First 15; throw "program did not keep its window" }
+              Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($root) } | Stop-Process -Force; Start-Sleep 3
+            }
+          }
+          $root = (Resolve-Path dist\win-unpacked).Path
+          Keep-Window (Join-Path $root 'Cleaner Pro by Paker.exe') $root 2
       - name: Instalator (NSIS)
         shell: pwsh
         run: |
