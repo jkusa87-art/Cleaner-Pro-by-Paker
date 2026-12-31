@@ -4,6 +4,7 @@ const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage } = require('ele
    administratora: żaden się wtedy nie uruchamia i program zamyka się po 2 sekundach. Izolacja zostaje włączona. */
 if (process.platform === 'win32') process.env.__COMPAT_LAYER = 'RunAsInvoker';
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
+const idle = require('./zajete.js'); // przed pierwszym ipcMain.handle
 const path = require('path');
 const os = require('os');
 const fs = require('fs');
@@ -207,6 +208,10 @@ async function elevateIfNeeded() {
 
 app.whenReady().then(async () => {
   if (await elevateIfNeeded()) return app.quit();
+  if (!app.requestSingleInstanceLock()) return app.quit(); // jedno okno, żeby prośba o zamknięcie dotyczyła całego programu
+  app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.focus(); } });
   createWindow();
+  const work = require('./praca.js')({ app, window: () => win, idle, may: () => !cleaning && !assistantScanning }); work.restore(); // aktualizacja otwartego programu
+  require('./wznowienie.js')(app, work.save);
 });
 app.on('window-all-closed', () => app.quit());

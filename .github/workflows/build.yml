@@ -59,6 +59,11 @@ jobs:
         run: |
           $hash = (Get-FileHash dist/CleanerPro-Windows.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content dist/SHA256SUMS.txt "$hash  CleanerPro-Windows.exe" -Encoding ascii
+      - name: Aktualizacja otwartego programu
+        shell: pwsh
+        run: |
+          node test/wznowienie.cjs; if ($LASTEXITCODE) { throw 'zapis pracy' }
+          ./test/wznowienie.ps1 -Setup dist\CleanerPro-Windows.exe -Exe "$env:ProgramFiles\Cleaner Pro by Paker\Cleaner Pro by Paker.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: Cleaner-Pro-by-Paker-installer
