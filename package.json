@@ -33,7 +33,7 @@
     "win": {
       "target": "dir",
       "icon": "build/icon.ico",
-      "requestedExecutionLevel": "requireAdministrator"
+      "requestedExecutionLevel": "asInvoker"
     }
   }
 }

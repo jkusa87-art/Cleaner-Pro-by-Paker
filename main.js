@@ -1,8 +1,6 @@
 'use strict';
 const { app, BrowserWindow, ipcMain, shell, dialog, nativeImage } = require('electron');
-/* Program działa jako administrator, a jego odizolowane procesy okna mają obniżone uprawnienia. Bez tego Windows może żądać dla nich ponownej zgody
-   administratora: żaden się wtedy nie uruchamia i program zamyka się po 2 sekundach. Izolacja zostaje włączona. */
-if (process.platform === 'win32') process.env.__COMPAT_LAYER = 'RunAsInvoker';
+/* Plik .exe jest „asInvoker”, o zgodę administratora prosi elevateIfNeeded. Z „requireAdministrator” piaskownica Chromium nie uruchamia okna i zostaje pusta ramka. */
 require('./menu-pol.js'); // Wklej pod prawym przyciskiem
 const idle = require('./zajete.js'); // przed pierwszym ipcMain.handle
 const path = require('path');
@@ -202,7 +200,7 @@ async function elevateIfNeeded() {
   if (process.platform !== 'win32' || process.argv.includes('--elevated') || await isAdmin()) return false;
   const args = (app.isPackaged ? [] : [app.getAppPath()]).concat('--elevated');
   const list = args.map((a) => "'" + a.replace(/'/g, "''") + "'").join(',');
-  const r = await run('powershell.exe', ['-NoProfile', '-Command', '$env:__COMPAT_LAYER = $null; Start-Process -FilePath \'' + process.execPath.replace(/'/g, "''") + '\' -ArgumentList ' + list + ' -Verb RunAs']);
+  const r = await run('powershell.exe', ['-NoProfile', '-Command', 'Start-Process -FilePath \'' + process.execPath.replace(/'/g, "''") + '\' -ArgumentList ' + list + ' -Verb RunAs']);
   return r.ok; // gdy użytkownik odmówi UAC, zostajemy w trybie bez uprawnień
 }
 
