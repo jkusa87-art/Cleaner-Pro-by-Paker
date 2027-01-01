@@ -28,7 +28,7 @@ const updates = require('./src/lib/updates');
 let win;
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 760, minWidth: 980, minHeight: 640, backgroundColor: '#0f1420', title: 'Cleaner Pro by Paker',
+    width: 1180, height: 760, minWidth: 980, minHeight: 640, backgroundColor: '#0b101b', title: 'Cleaner Pro by Paker',
     autoHideMenuBar: true, icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
